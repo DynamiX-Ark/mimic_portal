@@ -1,13 +1,19 @@
 # MimicPortal
 
+<p align="center">
+  <a href="https://dynamix-loop.github.io/mimic_portal/"><img src="https://img.shields.io/badge/Project_Page-dynamix--loop.github.io%2Fmimic__portal-0039c8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="MimicPortal Project Page"></a>
+</p>
+
 **MimicPortal** is Dynamicx-Loop's humanoid motion controller codebase, built on top of **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (MIT License, by RoboParty / jaggerShen and contributors; project page: [roboparty.github.io/PartyMimic](https://roboparty.github.io/PartyMimic/)). This repository is initialized from PartyMimic upstream commit `0897936`; see [`UPSTREAM.md`](UPSTREAM.md) for upstream tracking and sync instructions.
+
+- **Project page:** [dynamix-loop.github.io/mimic_portal](https://dynamix-loop.github.io/mimic_portal/) (hosted from the `gh-pages` branch, presenting our Dobot Lumo whole-body motion tracking study report).
 
 ---
 
 ## Upstream: PartyMimic
 
 <p align="center">
-  <a href="https://roboparty.github.io/PartyMimic/"><img src="docs/static/cover.gif" width="100%" alt="PartyMimic: a general, fast-to-train humanoid low-level controller, built for agents"></a>
+  <a href="https://roboparty.github.io/PartyMimic/"><img src="https://roboparty.github.io/PartyMimic/static/cover.gif" width="100%" alt="PartyMimic: a general, fast-to-train humanoid low-level controller, built for agents"></a>
 </p>
 <p align="center">
   <a href="https://roboparty.github.io/PartyMimic/"><img src="https://img.shields.io/badge/Project_Page-roboparty.github.io%2FPartyMimic-1f5fbf?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Project page"></a>
@@ -32,11 +38,11 @@ trained checkpoints are included.
 
 PartyMimic is a model-based learner in the SuperMimic family. It fits an online MLP world model, trains the policy
 by backpropagating through 32 imagined steps of that model, and uses a critic beyond the horizon. Project page:
-[roboparty.github.io/PartyMimic](https://roboparty.github.io/PartyMimic/) ([`docs/index.html`](docs/index.html)),
+[roboparty.github.io/PartyMimic](https://roboparty.github.io/PartyMimic/),
 with videos, the data-diversity analysis, the recipe ablation, the SuperMimic full-factor ablation, training to
 320k iterations, a sim2real-oriented evaluation with real-robot videos, and PartyMimic under a task agent.
 
-![Mean held-out error against training compute](docs/static/hero.png)
+![Mean held-out error against training compute](https://roboparty.github.io/PartyMimic/static/hero.png)
 
 ## Results on held-out motions
 
@@ -113,12 +119,12 @@ other deploy files do.
 
 <table>
   <tr>
-    <td width="50%"><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="docs/static/grasp_1.gif" width="100%" alt="Rock on flat ground"></a><br><sub>Flat ground: a rock (lumpy convex shape), 3 kg</sub></td>
-    <td width="50%"><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="docs/static/grasp_3.gif" width="100%" alt="Crate wider at the top, from the bottom step of a stair"></a><br><sub>Standing on the bottom step of a stair: a crate wider at the top, on the floor, 3 kg</sub></td>
+    <td width="50%"><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="https://roboparty.github.io/PartyMimic/static/grasp_1.gif" width="100%" alt="Rock on flat ground"></a><br><sub>Flat ground: a rock (lumpy convex shape), 3 kg</sub></td>
+    <td width="50%"><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="https://roboparty.github.io/PartyMimic/static/grasp_3.gif" width="100%" alt="Crate wider at the top, from the bottom step of a stair"></a><br><sub>Standing on the bottom step of a stair: a crate wider at the top, on the floor, 3 kg</sub></td>
   </tr>
   <tr>
-    <td><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="docs/static/grasp_4.gif" width="100%" alt="Ball on the first step of a stair"></a><br><sub>A 30 cm ball on the first step of a stair, 3 kg</sub></td>
-    <td><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="docs/static/grasp_6.gif" width="100%" alt="Drum on a 10 degree slope, facing downhill"></a><br><sub>10° slope, facing downhill: a drum, 3 kg</sub></td>
+    <td><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="https://roboparty.github.io/PartyMimic/static/grasp_4.gif" width="100%" alt="Ball on the first step of a stair"></a><br><sub>A 30 cm ball on the first step of a stair, 3 kg</sub></td>
+    <td><a href="https://roboparty.github.io/PartyMimic/#agent-load"><img src="https://roboparty.github.io/PartyMimic/static/grasp_6.gif" width="100%" alt="Drum on a 10 degree slope, facing downhill"></a><br><sub>10° slope, facing downhill: a drum, 3 kg</sub></td>
   </tr>
 </table>
 
@@ -252,7 +258,7 @@ at 22.6 and 23.4 GB. Checkpoints are written every 2,000 iterations (`ckpt_00200
   held-out G1 ground transitions went from 120–415 mm to 24–36 mm in 2k iterations. It does not help on short,
   highly dynamic clips.
 
-**The project-page recipe.** The PartyMimic rows of the [project page](docs/index.html#results) were trained
+**The project-page recipe.** The PartyMimic rows of the [project page](https://roboparty.github.io/PartyMimic/#results) were trained
 before the command lag, the wrist kernels in the pelvis frame and the static randomization: the defaults with those
 off, plus the clip allocation and `--obs_err kp`:
 
@@ -288,7 +294,7 @@ bash scripts/train.sh logs/rp1_page --robot rp1  --motion_dir data/motions/rp1_m
   joint-target jerk 109 rad/s² and foot slip 3.75 cm/s; the command lag alone brings them to 0.63°, 33 and 1.42 cm/s; the defaults (lag,
   no clip allocation, no `--obs_err kp`) on the mirrored and screened library to 0.39°, 27 and 1.03 cm/s, the same as
   without latency (0.32°, 24, 0.98 cm/s). Over all four splits the defaults keep jerk 113 and slip 6.7 cm/s under
-  that latency against 350 and 13.3 cm/s for the project-page recipe ([page: Sim2real](docs/index.html#sim2real)).
+  that latency against 350 and 13.3 cm/s for the project-page recipe ([page: Sim2real](https://roboparty.github.io/PartyMimic/#sim2real)).
 - Wrist kernels (defaults `--wrist_frame pelvis --wrist_std 0.05 --wrist_ori_kernel 0.5 --wrist_ori_std 0.3`): the
   wrist position kernel compares the wrists in the robot's and the reference's own pelvis frames, so leg and root
   errors do not count twice, with an absolute width (`--wrist_std`, m, independent of `--std_scale`), plus a wrist
@@ -400,7 +406,7 @@ clips, and `tools/export_onnx.py` / `tools/play_onnx.py` for a single-motion ONN
 ## Diversity analysis
 
 `tools/diversity` measures how much of a library is distinct motion and how new each test set is
-([page](docs/index.html#data)). Each 1-s window is described by heading-invariant root, joint and hand / foot
+([page](https://roboparty.github.io/PartyMimic/#data)). Each 1-s window is described by heading-invariant root, joint and hand / foot
 kinematics, z-scored and projected to 32 PCA dimensions, and the library is clustered into 2,000 motion clusters
 (`datacard/`). Per source it reports clips, hours and the effective number of motion types (exponential of the
 cluster entropy); for the cumulative mixes, the share of each test set's windows that lie within the median
@@ -435,7 +441,7 @@ which PartyMimic dropped because they did not improve held-out tracking.
 ## The recipe
 
 What matters most, measured by the change in G1 held-out Loc/Man error when a factor is removed (ablations on an
-earlier 9,173-clip library; the [page](docs/index.html#recipe) explains each factor):
+earlier 9,173-clip library; the [page](https://roboparty.github.io/PartyMimic/#recipe) explains each factor):
 
 | Factor | Setting | Effect when removed |
 |---|---|---|
@@ -452,7 +458,7 @@ earlier 9,173-clip library; the [page](docs/index.html#recipe) explains each fac
 
 Of the official SuperMimic design choices ported onto this recipe, only `--muon_wd 0.1` clearly helps tracking.
 Widening the kernels from 0.35 to 0.6 keeps the five-set mean within noise and reduces foot slip under soft contact
-and other unseen perturbations ([page: Sim2real](docs/index.html#sim2real)); the command lag removes most of that
+and other unseen perturbations ([page: Sim2real](https://roboparty.github.io/PartyMimic/#sim2real)); the command lag removes most of that
 slip at 0.35, so the defaults keep 0.35. The shipped checkpoints were trained without the lag; retrain for the new
 defaults.
 

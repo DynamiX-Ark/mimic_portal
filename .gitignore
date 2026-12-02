@@ -12,7 +12,6 @@ logs/
 !checkpoints/*.pt
 # rendered videos and recorded trajectories (derived from CC BY-NC-ND LAFAN1 motions)
 *.mp4
-!docs/static/videos/*.mp4
 *.npz
 !assets/motions/**/*.npz
 results/
