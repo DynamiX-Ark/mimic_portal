@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MimicPortal 项目主页 — Dobot Lumo 的 SuperMimic 全身动作跟踪报告，137 个模型、126 项消融和固定物理评估。">
+  <title>MimicPortal｜Dobot Lumo 全身动作跟踪研究报告</title>
+  <link rel="stylesheet" href="assets/partymimic.css?v=table-legend-v3">
+  <link rel="stylesheet" href="assets/report-theme.css?v=push-headings-v11">
+  <link rel="stylesheet" href="assets/navigation.css?v=balanced-wrap-v10">
+  <script defer src="data/report.js?v=h020-joint030-step-v1"></script>
+  <script defer src="data/ablation-sections.js?v=flat110-20261130"></script>
+  <script defer src="data/ablation-methods.js?v=flat110-20261130"></script>
+  <script defer src="data/partymimic-comparison.js?v=h020-joint030-step-v1"></script>
+  <script defer src="assets/project.js?v=balanced-wrap-v10"></script>
+<script defer src="assets/framework-diagrams.js"></script><script defer src="assets/table-sorting.js"></script><script defer src="assets/video-autoplay.js?v=viewport-v1"></script></head>
+<body>
+<nav class="toc" aria-label="目录">
+  <a class="brand" href="#top"><span>Mimic</span>Portal</a>
+  <a href="#top">概览</a>
+  <a href="#dataset">训练与测试数据</a>
+  <a class="sub" href="#dataset-distribution">位姿变化幅度的分布</a>
+  <a class="sub" href="#dataset-categories">动作类型组成</a>
+  <a href="#framework">网络架构与训练流程</a>
+  <a class="sub" href="#framework-modules">模块输入、输出与网络宽度</a>
+  <a class="sub" href="#framework-training">真实采样与可微想象</a>
+  <a href="#supermimic">消融与对比实验结果</a>
+  <a class="sub" href="#speed">执行实现</a>
+  <a class="sub" href="#ablation-budget">训练预算</a>
+  <a class="sub" href="#ablation-observations">参考与观测</a>
+  <a class="sub" href="#ablation-world">世界模型</a>
+  <a class="sub" href="#ablation-networks">网络结构与归一化</a>
+  <a class="sub" href="#ablation-optimizer">优化器与学习率</a>
+  <a class="sub" href="#ablation-objectives">奖励、价值目标与终止</a>
+  <a class="sub" href="#ablation-actions">动作接口</a>
+  <a class="sub" href="#sampling">参考起点采样</a>
+  <a class="sub" href="#ablation-randomization">随机化与延迟</a>
+  <a href="#recipe">推荐优化方向</a>
+  <a href="#results">固定测试结果</a>
+  <a class="sub" href="#comparison-title">DobotMimic相对于SuperMimic</a>
+  <a class="sub" href="#comparison-party">DobotMimic相对于 PartyMimic</a>
+  <a href="#videos">同轨迹推理对照</a>
+  <a class="sub" href="#videos-simple">简单动作</a>
+  <a class="sub" href="#videos-basic">基础动作</a>
+  <a class="sub" href="#flip-specialists">高难度动作</a>
+  <a href="#robustness">拓展：抗扰动与自恢复</a>
+  <a class="sub" href="#robustness-motion">失稳与恢复对比</a>
+  <a class="sub" href="#robustness-push">四档推力对照</a>
+  <a href="#use">复现与数据</a>
+</nav>
+<header id="top">
+  <p class="eyebrow">MimicPortal · Project Page</p>
+  <h1><span>Dobot Lumo</span> 全身动作跟踪</h1>
+  <p class="tagline">基于 120 组配对消融，在 Dobot Lumo 上研究全身跟踪的训练效率、精度和动作覆盖。</p>
+  <div class="links">
+    <a href="https://github.com/DynamiX-Loop/mimic_portal" target="_blank" rel="noopener noreferrer">GitHub · MimicPortal</a>
+    <a class="mob" href="#results">评测对照</a>
+    <a class="mob" href="#videos">推理视频</a>
+    <a class="mob" href="#recipe">推荐优化方向</a>
+    <a class="mob" href="#use">复现</a>
+  </div>
+</header>
+<main>
+<section id="dataset"><h2 id="dataset-title">训练与测试数据</h2>
+<div class="dataset-lineage">
+
+<div class="dataset-flow">
+<article><strong class="dataset-stage">原始数据集</strong><b class="dataset-count">154,277 <small>条 · 1,468.26 小时</small></b><p>由 BONES-SEED、MotionDecode、HIPHI55、HIPHI51 与 LAFAN1 五个来源组成，统一为 Dobot Lumo 的 29 关节、50 Hz 根位姿和关节轨迹。</p></article>
+<article><strong class="dataset-stage">清洗后的数据集</strong><b class="dataset-count">117,994 <small>条 · 969.18 小时</small></b><p>裁去明确异常的起始前缀，同步截取配对人体数据；剔除场景相关动作 2,575 条，以及含特定约 30° 关节阶跃的动作 33,708 条。不额外平滑或重定位。</p></article>
+<article><strong class="dataset-stage">本报告训练子集</strong><b class="dataset-count">11,193 <small>条 · 92.12 小时</small></b><p>从数据集的 111,933 条训练动作（919.73 小时）中，按来源、动作类别及四档时长分层，以固定哈希顺序抽取约 10%；保留完整动作，不按帧随机切分。</p></article>
+<article><strong class="dataset-stage">本报告测试集</strong><b class="dataset-count">110 <small>条 · 0.88 小时</small></b><p>由 110 条独立测试动作组成，覆盖平地运动、跳跃及地面躺起，用于评估完整动作的跟踪能力。</p></article>
+</div>
+<p class="note">清洗不代表所有跳变或物体交互问题均已消除。</p>
+</div>
+
+<div class="scroll"><table><thead><tr><th>数据来源</th><th>原始数据集条数</th><th>数据集保留</th><th>本报告训练</th><th>本报告测试</th></tr></thead><tbody><tr><th scope="row">BONES-SEED</th><td>49,547</td><td>41,223</td><td>3,916</td><td>75</td></tr><tr><th scope="row">MotionDecode</th><td>69,407</td><td>67,452</td><td>6,396</td><td>15</td></tr><tr><th scope="row">HIPHI55</th><td>35,018</td><td>9,299</td><td>880</td><td>14</td></tr><tr><th scope="row">HIPHI51</th><td>228</td><td>5</td><td>0</td><td>1</td></tr><tr><th scope="row">LAFAN1</th><td>77</td><td>15</td><td>1</td><td>5</td></tr></tbody></table></div>
+<h3 id="dataset-distribution">位姿变化幅度的分布</h3><p>每条轨迹描述为四维向量：根位置变化、根姿态变化、所有 link 平均位置变化、所有 link 平均姿态变化。各轨迹先统一初始 XY 和航向，再相对于训练机器人默认站姿计算幅度（根高度 0.645 m、默认关节角），以 RMS 汇总；位置用米、旋转用 SO(3) 夹角弧度，最多均匀取 64 帧。</p>
+<figure><a href="figures/dataset-tsne.png?v=smaller-points-v7" target="_blank"><img src="figures/dataset-tsne.png?v=smaller-points-v7" width="1500" height="900" loading="lazy" alt="全部训练和测试轨迹的四维位姿变化幅度 t-SNE，按数据来源着色"></a><figcaption>全部 11,303 条轨迹联合嵌入，按数据来源着色，空心菱形为测试轨迹。t-SNE 用于观察分布，图中距离不能作为泛化能力的定量判据。</figcaption></figure>
+<h3 id="dataset-categories">动作类型组成</h3><figure><a href="figures/dataset-categories.png?v=legend-outside-v3" target="_blank"><img src="figures/dataset-categories.png?v=legend-outside-v3" width="1650" height="825" loading="lazy" alt="训练和测试轨迹的动作类型数量占比"></a><figcaption>按轨迹数计占比，括号内为条数。依据名称关键词按固定优先级分类，无法识别的归入其他；同一轨迹只归入一个类别。此处是名称规则标签，未进行逐条人工标注。</figcaption></figure>
+<details open><summary>特征与划分说明</summary><p>位姿特征涵盖 Dobot Lumo 模型的全部 31 个刚体，以正向运动学计算世界系位姿。t-SNE 中的每点代表一整段轨迹的幅度特征，轨迹时长会影响其幅度。</p></details></section>
+
+
+
+<section id="framework"><h2>网络架构与训练流程</h2><p>整体框架基于 SuperMimic 的开源实现，在 Dobot Lumo 上完成机器人与数据适配，并以此开展后续消融和对比实验。框架由参考编码器、动作解码器、Critic 和可微世界模型组成。Actor 读取参考与本体历史，输出 29 维关节位置控制动作；Critic 和物理上下文用于训练。</p><h3 id="framework-modules">模块输入、输出与网络宽度</h3><figure class="framework-figure"><div class="framework-toolbar"><span>参考编码、动作解码、价值与状态预测</span><div><button type="button" data-diagram-action="out" aria-label="缩小">−</button><span data-zoom-label aria-live="polite">100%</span><button type="button" data-diagram-action="in" aria-label="放大">＋</button><button type="button" data-diagram-action="reset">复位</button><button type="button" data-diagram-action="fullscreen">全屏</button><a href="figures/framework-architecture.svg?v=flat110-20261130" download>SVG ↓</a></div></div><div class="framework-viewport"><img src="figures/framework-architecture.svg?v=flat110-20261130" width="1400" height="1160" alt="Actor、Critic、世界模型与终止头的输入输出字段、维度和层宽"></div></figure><div class="scroll"><table><thead><tr><th>字段</th><th>维度</th><th>组成</th></tr></thead><tbody><tr><th>参考帧</th><td>68</td><td>关节位置相对零位 29、关节速度 29、重力投影 3、机体角速度 3、航向系线速度 3、根高度 1</td></tr><tr><th>本体观测帧</th><td>93</td><td>带编码器偏置的关节位置相对零位 29、关节速度 29、机体角速度 3、重力投影 3、上一动作 29</td></tr><tr><th>当前状态特征</th><td>71</td><td>根高度 1、去航向旋转 6、航向系线速度 3、机体角速度 3、关节位置与速度各 29</td></tr><tr><th>物理上下文</th><td>33</td><td>足底摩擦 1、关节编码器偏置 29、质心偏移 3</td></tr><tr><th>Critic 根误差</th><td>4</td><td>参考航向系下根位置误差 3、航向角误差 1</td></tr><tr><th>世界模型输出</th><td>70</td><td>速度增量 35（线速度 3、角速度 3、关节速度 29）与积分后的位姿修正 35（位置 3、旋转向量 3、关节位置 29）</td></tr></tbody></table></div><p>起始 MLP 的隐藏层使用 SiLU，参考编码器末端经 tanh 得到 32 维连续潜变量，各维位于 (−1, 1)，尚未量化。后续 FSQ 消融先替换为适配量化网格的边界映射，再单独开启逐维量化。输入按字段使用固定尺度，例如关节速度除以 5、角速度除以 2。参考按帧展开，本体历史按字段展开。动作解码器的末层采用小增益初始化，再经关节动作尺度映射为 PD 目标。</p><p>动力学网络末层零初始化，初始预测按当前速度外推，再学习速度增量和积分后的位姿修正。隐藏层 LayerNorm、输入在线归一化、GELU、FSQ 等变化在后续对应模块的消融中比较。</p><h3 id="framework-training">真实采样与可微想象</h3><figure class="framework-figure"><div class="framework-toolbar"><span>真实采样 → 模型拟合 → 可微想象</span><div><button type="button" data-diagram-action="out" aria-label="缩小">−</button><span data-zoom-label aria-live="polite">100%</span><button type="button" data-diagram-action="in" aria-label="放大">＋</button><button type="button" data-diagram-action="reset">复位</button><button type="button" data-diagram-action="fullscreen">全屏</button><a href="figures/framework-training.svg?v=flat110-20261130" download>SVG ↓</a></div></div><div class="framework-viewport"><img src="figures/framework-training.svg?v=flat110-20261130" width="1400" height="900" alt="真实采样、转移缓冲、世界模型监督拟合、32步可微想象与Actor和Critic更新"></div></figure><p>真实轨迹转移用于监督拟合世界模型。策略更新时冻结世界模型参数，保留预测状态到动作的梯度通路，以多步跟踪奖励和末端价值优化 Actor；Critic 再拟合回报目标。世界模型预热、训练批量、拟合次数与执行路径的改变分别在消融中展示。</p></section>
+  <h2 id="supermimic">消融与对比实验结果</h2>
+  <p class="ablation-design-intro">本节围绕以下问题展开：哪些改动能提高全身跟踪精度，哪些改动能降低训练成本，以及两者之间存在什么取舍。</p>
+  <p class="ablation-design-intro">通过配对对比考察具体改动对训练表现、测试误差和耗时的影响，并结合不同配置下的结果，区分较一致的收益与依赖配置的改善。为便于理解每类改动的作用，按其直接影响的训练环节划分为十类：执行实现、训练预算、参考与观测、世界模型、网络结构与归一化、优化器与学习率、奖励与价值目标及终止、动作接口、参考起点采样，以及随机化与延迟。</p>
+  <div class="ablation-guide"><div><strong>训练表现 · 主指标</strong><p>29k–30k 次 Actor 更新的日志均值，展示 Root、Link 位置的相对变化。它反映训练采样状态中的跟踪质量。</p></div><div><strong>测试表现 · 泛化验证</strong><p>110 条平地测试轨迹。每项误差使用该项两侧共同通过的轨迹，逐条 RMSE 等权平均。</p></div><div><strong>读数规则</strong><p>变化＝修改后减修改前。位置误差与耗时负值更好，<span class="stat-good">红色改善</span>，<span class="stat-bad">绿色退化</span>。</p></div></div>
+  <p class="note">训练日志的采样分布受 RSI 和终止影响，训练均值不能替代完整训练库逐条回放的评测。训练位置指标为平均距离，测试位置指标为逐轨迹 RMSE；两者分别比较变化，不直接相减。图表按主要指标从改善最多到退化最多排列：执行与预算看耗时，其余看测试 Link 位置的百分比变化。每类最多展示 8 项，明细默认折叠，点击蓝色入口展开；点击表头排序，再次点击恢复小组内由好到坏的默认顺序。</p>
+  <nav id="all-variants" class="links ablation-jump" aria-label="按改动分类">
+<a href="#speed">执行实现<small>4 项</small></a>
+<a href="#ablation-budget">训练预算<small>5 项</small></a>
+<a href="#ablation-observations">参考与观测<small>15 项</small></a>
+<a href="#ablation-world">世界模型<small>8 项</small></a>
+<a href="#ablation-networks">网络结构与归一化<small>17 项</small></a>
+<a href="#ablation-optimizer">优化器与学习率<small>8 项</small></a>
+<a href="#ablation-objectives">奖励、价值目标与终止<small>10 项</small></a>
+<a href="#ablation-actions">动作接口<small>2 项</small></a>
+<a href="#sampling">参考起点采样<small>4 项</small></a>
+<a href="#ablation-randomization">随机化与延迟<small>3 项</small></a>
+</nav>
+<section class="ablation-study"><h3 id="speed">执行实现<small> · 4 项</small></h3><p>参考预取、批量 FK 与 CUDA Graph。</p><figure><a href="figures/ablation-class-execution.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-execution.png?v=curated-main-20261130" width="2100" height="865" loading="lazy" alt="执行实现的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">4 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">参考读取</th></tr>
+<tr id="experiment-v1"><td><strong>加参考预取</strong><p>每批想象展开前，一次取齐 32 步展开和 10 帧参考所需的原始状态，并预先算出参考基础字段。每步再用当前想象状态算相对根姿态。</p></td><td><span class="stat-bad">+1.2%</span></td><td><span class="stat-bad">+0.8%</span></td><td><span class="stat-good">-2.0 mm</span><br>[-26.3, +18.1]</td><td><span class="stat-good">-2.7 mm</span><br>[-27.3, +17.3]</td><td>80</td><td><span class="stat-bad">+6.4%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">批量计算</th></tr>
+<tr id="experiment-v2"><td><strong>批量 FK 与奖励</strong><p>将每 4 个想象步与并行轨迹合成一批，统一算 FK 和奖励，再拆回时间轴。第 t 步仍用推进后的状态与第 t 帧参考计算奖励。</p></td><td><span class="stat-good">-1.4%</span></td><td><span class="stat-good">-1.5%</span></td><td><span class="stat-good">-14.3 mm</span><br>[-47.5, +6.4]</td><td><span class="stat-good">-12.4 mm</span><br>[-45.6, +7.7]</td><td>81</td><td><span class="stat-good">-63.7%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">CUDA Graph</th></tr>
+<tr id="experiment-v10"><td><strong>仅捕获完整 Actor 更新</strong><p>把参考编码、32 步闭环想象、FK、奖励、价值引导、反向传播、梯度裁剪及 Adam 纳入同一个 Actor CUDA Graph。抽样与原始参考读取留在图外，沿用原 Critic 更新。</p></td><td><span class="stat-bad">+1.9%</span></td><td><span class="stat-bad">+2.0%</span></td><td><span class="stat-bad">+23.1 mm</span><br>[+10.6, +39.0]</td><td><span class="stat-bad">+21.4 mm</span><br>[+9.2, +36.9]</td><td>79</td><td><span class="stat-good">-38.0%</span></td></tr>
+<tr id="experiment-v5"><td><strong>仅加 Critic 与世界模型 CUDA Graph</strong><p>用预分配张量捕获 Critic 和世界模型的优化步骤。每轮复制新批次数据到固定地址后重放 CUDA Graph。</p></td><td><span class="stat-good">-2.0%</span></td><td><span class="stat-good">-1.8%</span></td><td><span class="stat-good">-8.8 mm</span><br>[-21.1, +2.3]</td><td><span class="stat-good">-4.2 mm</span><br>[-15.9, +6.9]</td><td>80</td><td><span class="stat-good">-0.2%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-v2">批量 FK 与奖励计算</a>是本组最大的提速来源，耗时<span class="stat-good">缩短 63.7%</span>；单独参考预取反而<span class="stat-bad">增加 6.4%</span>。<a class="experiment-ref" href="#experiment-v10">捕获完整 Actor 更新图</a>使耗时<span class="stat-good">缩短 38.0%</span>，同时测试 Link 误差<span class="stat-bad">增加 21.4 mm</span>。仅捕获 Critic 与世界模型的节省只有 0.2%，应优先处理批量运算，并核验更新图带来的精度取舍。</p></section>
+<section class="ablation-study"><h3 id="ablation-budget">训练预算<small> · 5 项</small></h3><p>Actor／世界模型批量、Critic 拟合轮数与世界模型拟合批数。</p><figure><a href="figures/ablation-class-budget.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-budget.png?v=curated-main-20261130" width="2100" height="1022" loading="lazy" alt="训练预算的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">5 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">训练批量</th></tr>
+<tr id="experiment-v6"><td><strong>Actor 与世界模型批量降至 2048</strong><p>主训练的 Actor 和世界模型每批样本都从 4096 降到 2048。物理环境仍为 4096，世界模型预热阶段仍用 4096。</p></td><td><span class="stat-bad">+8.1%</span></td><td><span class="stat-bad">+7.8%</span></td><td><span class="stat-bad">+33.2 mm</span><br>[+18.1, +50.3]</td><td><span class="stat-bad">+29.2 mm</span><br>[+14.2, +45.8]</td><td>79</td><td><span class="stat-good">-47.1%</span></td></tr>
+<tr id="experiment-v11"><td><strong>世界模型批量降至 2048</strong><p>主训练只将世界模型每批样本从 4096 降到 2048，Actor 保持 4096。世界模型预热仍使用原批量。</p></td><td><span class="stat-bad">+6.2%</span></td><td><span class="stat-bad">+5.8%</span></td><td><span class="stat-bad">+18.2 mm</span><br>[+6.1, +32.4]</td><td><span class="stat-bad">+13.9 mm</span><br>[+2.2, +27.5]</td><td>79</td><td><span class="stat-good">-23.2%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">拟合次数</th></tr>
+<tr id="experiment-v9"><td><strong>每轮拟合 10 → 5 批</strong><p>保持动力学宽度 2048，主训练每轮拟合从 10 批改为 5 批。预热阶段保留每轮 10 批。</p></td><td><span class="stat-bad">+0.2%</span></td><td><span class="stat-bad">+0.2%</span></td><td><span class="stat-bad">+35.5 mm</span><br>[-3.6, +80.0]</td><td><span class="stat-bad">+33.0 mm</span><br>[-6.0, +77.9]</td><td>81</td><td><span class="stat-good">-14.5%</span></td></tr>
+<tr id="experiment-k7"><td><strong>使用在线归一化时将世界模型拟合减至每轮五批</strong></td><td><span class="stat-good">-0.7%</span></td><td><span class="stat-good">-0.7%</span></td><td><span class="stat-good">-14.2 mm</span><br>[-27.6, +1.2]</td><td><span class="stat-good">-14.0 mm</span><br>[-26.8, +0.9]</td><td>83</td><td><span class="stat-good">-14.1%</span></td></tr>
+<tr id="experiment-v7"><td><strong>Critic 拟合减至 2 轮</strong><p>每次策略训练的 Critic 拟合从 5 轮减到 2 轮。每轮仍分 4 个小批次，单次拟合的优化步数由 20 步降到 8 步。</p></td><td><span class="stat-bad">+1.4%</span></td><td><span class="stat-bad">+1.7%</span></td><td><span class="stat-bad">+27.5 mm</span><br>[+4.3, +51.8]</td><td><span class="stat-bad">+24.8 mm</span><br>[+2.3, +48.4]</td><td>80</td><td><span class="stat-good">-4.1%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-v6">Actor 与世界模型批量同时减半</a>使耗时<span class="stat-good">缩短 47.1%</span>，测试 Link 误差则<span class="stat-bad">增加 29.2 mm</span>；<a class="experiment-ref" href="#experiment-v7">Critic 拟合减至两轮</a>仅让耗时<span class="stat-good">缩短 4.1%</span>，误差却<span class="stat-bad">增加 24.8 mm</span>。世界模型拟合批数减半在不同归一化配置中的方向相反，且误差区间跨零；预算削减需按角色验证，不能当作无代价的执行提速。</p></section>
+<section class="ablation-study"><h3 id="ablation-observations">参考与观测<small> · 15 项</small></h3><p>根姿态、位移、本体历史、参考跨度与 Actor／Critic 字段选择。</p><figure><a href="figures/ablation-class-observations.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-observations.png?v=curated-main-20261130" width="2100" height="1492" loading="lazy" alt="参考与观测的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。本图显示按主要指标排序的前 8 项，其余保留项见下表。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">15 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">根姿态信息</th></tr>
+<tr id="experiment-a1"><td><strong>加未来根姿态</strong><p>对窗口中的 10 帧，分别计算当前机器人根姿态到该帧参考根姿态的相对旋转，取旋转矩阵前两列展开为 6 维。参考由 680 增至 740 维，Actor 和 Critic 共用。</p></td><td><span class="stat-good">-35.2%</span></td><td><span class="stat-good">-35.2%</span></td><td><span class="stat-good">-225.6 mm</span><br>[-502.6, -76.6]</td><td><span class="stat-good">-230.3 mm</span><br>[-505.4, -81.3]</td><td>77</td><td><span class="stat-bad">+3.2%</span></td></tr>
+<tr id="experiment-a2"><td><strong>加历史根姿态</strong><p>在每个本体历史帧附上该帧机器人根与同一时刻参考根的 6 维相对姿态。只改 Actor 历史，930 → 990 维。</p></td><td><span class="stat-good">-35.2%</span></td><td><span class="stat-good">-34.7%</span></td><td><span class="stat-good">-223.3 mm</span><br>[-491.1, -79.0]</td><td><span class="stat-good">-225.4 mm</span><br>[-490.6, -80.6]</td><td>78</td><td><span class="stat-bad">+3.9%</span></td></tr>
+<tr id="experiment-a3"><td><strong>已有未来根姿态的基础上加历史根姿态</strong><p>保留 740 维的未来参考，给 10 帧本体历史加相对姿态，历史由 930 增至 990 维。</p></td><td><span class="stat-bad">+0.9%</span></td><td><span class="stat-bad">+0.7%</span></td><td><span class="stat-bad">+14.5 mm</span><br>[+0.8, +30.8]</td><td><span class="stat-bad">+12.3 mm</span><br>[-0.9, +28.2]</td><td>82</td><td><span class="stat-bad">+1.1%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">根位移信息</th></tr>
+<tr id="experiment-a4"><td><strong>未扩展根姿态字段时加未来根位移</strong></td><td><span class="stat-bad">+0.9%</span></td><td><span class="stat-bad">+1.9%</span></td><td><span class="stat-good">-39.7 mm</span><br>[-111.9, +16.6]</td><td><span class="stat-good">-38.5 mm</span><br>[-110.9, +18.1]</td><td>78</td><td><span class="stat-bad">+0.6%</span></td></tr>
+<tr id="experiment-a5"><td><strong>加未来根位移</strong><p>对各帧参考根位置减去窗口首帧位置，再转到首帧的航向坐标系。每帧追加 3 维，参考由 740 增至 770 维，Actor 和 Critic 共用。</p></td><td><span class="stat-good">-1.0%</span></td><td><span class="stat-good">-0.6%</span></td><td><span class="stat-good">-8.0 mm</span><br>[-28.9, +20.4]</td><td><span class="stat-good">-5.7 mm</span><br>[-26.6, +22.4]</td><td>81</td><td><span class="stat-bad">+2.2%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">本体历史</th></tr>
+<tr id="experiment-u3"><td><strong>原生配置改用十帧本体历史</strong></td><td><span class="stat-good">-7.7%</span></td><td><span class="stat-good">-7.5%</span></td><td><span class="stat-good">-21.3 mm</span><br>[-71.4, +32.0]</td><td><span class="stat-good">-22.6 mm</span><br>[-72.4, +29.8]</td><td>87</td><td><span class="stat-bad">+7.4%</span></td></tr>
+<tr id="experiment-u2"><td><strong>原生配置改用单帧本体</strong></td><td><span class="stat-bad">+23.8%</span></td><td><span class="stat-bad">+23.9%</span></td><td><span class="stat-bad">+94.7 mm</span><br>[+11.9, +190.7]</td><td><span class="stat-bad">+96.4 mm</span><br>[+14.7, +191.8]</td><td>89</td><td><span class="stat-bad">+0.3%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">参考跨度</th></tr>
+<tr id="experiment-k23"><td><strong>参考每 5 帧采样</strong><p>共享窗口仍取 10 帧，索引由 t+i 改为 t+5i，i 为 0 到 9。50 Hz 下首尾跨度由 0.18 s 到 0.90 s。字段、维度与片段尾部截断规则照旧。</p></td><td><span class="stat-good">-2.6%</span></td><td><span class="stat-good">-2.3%</span></td><td><span class="stat-good">-13.8 mm</span><br>[-27.9, -0.6]</td><td><span class="stat-good">-13.3 mm</span><br>[-27.5, -0.6]</td><td>85</td><td><span class="stat-bad">+2.8%</span></td></tr>
+<tr id="experiment-k45"><td><strong>仅Critic参考间隔改为5帧</strong></td><td><span class="stat-bad">+0.5%</span></td><td><span class="stat-bad">+0.4%</span></td><td><span class="stat-good">-4.3 mm</span><br>[-15.7, +6.1]</td><td><span class="stat-good">-4.2 mm</span><br>[-15.2, +5.9]</td><td>84</td><td><span class="stat-bad">+26.0%</span></td></tr>
+<tr id="experiment-k56"><td><strong>世界模型已有 LayerNorm 时将 Critic 参考步长改为 5 帧</strong></td><td><span class="stat-good">-1.3%</span></td><td><span class="stat-good">-1.4%</span></td><td><span class="stat-bad">+23.4 mm</span><br>[+6.8, +44.2]</td><td><span class="stat-bad">+20.6 mm</span><br>[+3.9, +41.1]</td><td>85</td><td><span class="stat-bad">+5.2%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">Actor参考字段</th></tr>
+<tr id="experiment-k46"><td><strong>仅Actor参考精简为640维</strong></td><td><span class="stat-bad">+9.4%</span></td><td><span class="stat-bad">+8.7%</span></td><td><span class="stat-bad">+21.8 mm</span><br>[+1.0, +40.1]</td><td><span class="stat-bad">+20.9 mm</span><br>[-0.3, +39.5]</td><td>84</td><td><span class="stat-bad">+17.5%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">Critic状态与误差字段</th></tr>
+<tr id="experiment-k36"><td><strong>给精简后的 Critic 参考加 30 维相对位置</strong><p>在 640 维 Critic 参考上，将每帧参考根位置减当前根位置，再转到当前根的完整旋转坐标系。追加 10×3 维后，参考为 670 维，Critic 总输入为 774 维。</p></td><td><span class="stat-good">-44.4%</span></td><td><span class="stat-good">-42.7%</span></td><td><span class="stat-good">-120.3 mm</span><br>[-164.4, -84.7]</td><td><span class="stat-good">-118.0 mm</span><br>[-161.0, -83.3]</td><td>83</td><td><span class="stat-bad">+2.9%</span></td></tr>
+<tr id="experiment-c1"><td><strong>Critic 加跟踪观测</strong></td><td><span class="stat-bad">+4.4%</span></td><td><span class="stat-bad">+3.6%</span></td><td><span class="stat-bad">+0.6 mm</span><br>[-11.6, +12.6]</td><td><span class="stat-bad">+1.6 mm</span><br>[-10.1, +12.9]</td><td>80</td><td><span class="stat-bad">+64.1%</span></td></tr>
+<tr id="experiment-k35"><td><strong>Critic 参考精简至 640 维</strong><p>从已去掉 4 维误差的 Critic 参考中仅保留 10 帧关节位置、速度和相对根姿态，参考 770 → 640 维。Critic 总输入为 744 维，Actor 仍用 770 维参考。</p></td><td><span class="stat-bad">+8.1%</span></td><td><span class="stat-bad">+7.6%</span></td><td><span class="stat-bad">+64.2 mm</span><br>[+21.9, +115.0]</td><td><span class="stat-bad">+63.4 mm</span><br>[+21.9, +113.2]</td><td>83</td><td><span class="stat-good">-0.7%</span></td></tr>
+<tr id="experiment-k33"><td><strong>去掉 Critic 的 4 维误差</strong><p>从 Critic 拼接输入去掉参考航向系的根位置误差和根航向角误差，共 4 维。保留 71 维当前状态、770 维参考和 33 维仿真参数，输入 878 → 874 维。</p></td><td><span class="stat-bad">+67.4%</span></td><td><span class="stat-bad">+63.7%</span></td><td><span class="stat-bad">+79.4 mm</span><br>[+49.1, +108.9]</td><td><span class="stat-bad">+79.1 mm</span><br>[+48.9, +108.6]</td><td>84</td><td><span class="stat-good">-2.2%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-a1">未来根姿态</a>与<a class="experiment-ref" href="#experiment-a2">历史根姿态</a>分别使测试 Link 误差<span class="stat-good">降低 230.3 mm</span>、<span class="stat-good">降低 225.4 mm</span>，两路叠加未显示进一步收益。去掉 Critic 的误差字段后，误差<span class="stat-bad">增加 79.1 mm</span>；向精简后的 Critic 补充相对位置后，误差<span class="stat-good">降低 118.0 mm</span>。关键是保留与跟踪任务相关的信息，增加维数或重复姿态信号并不自动改善精度。</p></section>
+<section class="ablation-study"><h3 id="ablation-world">世界模型<small> · 8 项</small></h3><p>预热、网络容量、状态表示、预测目标、输入输出尺度与模型归一化。</p><figure><a href="figures/ablation-class-world.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-world.png?v=curated-main-20261130" width="2100" height="1492" loading="lazy" alt="世界模型的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">8 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">预热与初始数据</th></tr>
+<tr id="experiment-b4-control"><td><strong>只采集 1250 轮</strong></td><td><span class="stat-bad">+3.4%</span></td><td><span class="stat-bad">+3.3%</span></td><td><span class="stat-good">-63.1 mm</span><br>[-108.6, -10.8]</td><td><span class="stat-good">-64.7 mm</span><br>[-113.3, -9.6]</td><td>74</td><td><span class="stat-good">-0.6%</span></td></tr>
+<tr id="experiment-b4"><td><strong>世界模型预热 500 轮</strong><p>常规缓冲区填充后，先完成 500 轮世界模型更新，每轮抽 10 批。期间暂不更新 Actor 和 Critic，此后开始计 30k 次 Actor 更新。</p></td><td><span class="stat-bad">+3.4%</span></td><td><span class="stat-bad">+3.1%</span></td><td><span class="stat-good">-30.8 mm</span><br>[-99.2, +59.2]</td><td><span class="stat-good">-34.0 mm</span><br>[-103.7, +57.2]</td><td>74</td><td><span class="stat-bad">+0.5%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">网络容量</th></tr>
+<tr id="experiment-v8"><td><strong>世界模型宽度 2048 → 1024</strong><p>将动力学 MLP 的三层隐藏宽度同时由 2048 降到 1024。每轮仍用 10 批拟合，终止头及 Actor、Critic 宽度照旧。</p></td><td><span class="stat-bad">+1.8%</span></td><td><span class="stat-bad">+1.3%</span></td><td><span class="stat-bad">+14.4 mm</span><br>[+2.9, +25.7]</td><td><span class="stat-bad">+11.7 mm</span><br>[+0.7, +22.6]</td><td>80</td><td><span class="stat-good">-18.8%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">状态表示与预测目标</th></tr>
+<tr id="experiment-w20"><td><strong>世界模型采用 68 维本体重力状态</strong></td><td><span class="stat-good">-4.1%</span></td><td><span class="stat-good">-3.1%</span></td><td><span class="stat-good">-19.4 mm</span><br>[-36.8, -4.4]</td><td><span class="stat-good">-17.1 mm</span><br>[-34.2, -2.1]</td><td>77</td><td><span class="stat-bad">+1.6%</span></td></tr>
+<tr id="experiment-w7"><td><strong>直接预测状态增量</strong><p>将显式积分的动力学改成直接预测六组步长增量，涵盖根位置、根相对旋转、关节位置及三组速度。预测位置与旋转增量直接推进姿态。</p></td><td><span class="stat-bad">+2.2%</span></td><td><span class="stat-bad">+2.2%</span></td><td><span class="stat-bad">+20.8 mm</span><br>[+3.2, +37.7]</td><td><span class="stat-bad">+17.2 mm</span><br>[+0.4, +33.5]</td><td>80</td><td><span class="stat-bad">+11.8%</span></td></tr>
+<tr id="experiment-w15"><td><strong>世界模型预测速度增量并积分</strong></td><td><span class="stat-bad">+3.1%</span></td><td><span class="stat-bad">+2.6%</span></td><td><span class="stat-bad">+29.0 mm</span><br>[+8.8, +50.6]</td><td><span class="stat-bad">+27.0 mm</span><br>[+7.4, +48.1]</td><td>76</td><td><span class="stat-bad">+0.0%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">预测尺度与归一化</th></tr>
+<tr id="experiment-w16"><td><strong>世界模型采用原生误差尺度</strong></td><td><span class="stat-good">-1.4%</span></td><td><span class="stat-good">-1.0%</span></td><td><span class="stat-good">-22.0 mm</span><br>[-38.0, -5.4]</td><td><span class="stat-good">-20.1 mm</span><br>[-35.9, -3.9]</td><td>75</td><td><span class="stat-bad">+1.2%</span></td></tr>
+<tr id="experiment-w10"><td><strong>世界模型加在线归一化</strong><p>从真实回放更新三套统计量，分别标准化 133 维动力学输入、70 维输出目标和 70 维状态误差。世界模型推理时将预测还原至物理尺度。</p></td><td><span class="stat-bad">+3.3%</span></td><td><span class="stat-bad">+3.1%</span></td><td><span class="stat-bad">+12.4 mm</span><br>[-0.3, +25.2]</td><td><span class="stat-bad">+9.8 mm</span><br>[-3.5, +22.8]</td><td>80</td><td><span class="stat-bad">+4.6%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-v8">世界模型宽度减半</a>使耗时<span class="stat-good">缩短 18.8%</span>，测试 Link 误差<span class="stat-bad">增加 11.7 mm</span>。速度增量积分实验的误差<span class="stat-bad">增加 27.0 mm</span>，随后<a class="experiment-ref" href="#experiment-w16">恢复原生误差尺度</a>又使误差<span class="stat-good">降低 20.1 mm</span>，说明预测形式和损失尺度需要配套验证。预热 500 轮的区间跨零，额外采集对照本身也出现改善，尚不能把收益单独归因于世界模型预训练。</p></section>
+<section class="ablation-study"><h3 id="ablation-networks">网络结构与归一化<small> · 17 项</small></h3><p>潜变量与 FSQ、激活函数、输入与隐藏层归一化。</p><figure><a href="figures/ablation-class-networks.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-networks.png?v=curated-main-20261130" width="2100" height="1492" loading="lazy" alt="网络结构与归一化的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。本图显示按主要指标排序的前 8 项，其余保留项见下表。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">17 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">潜变量与量化</th></tr>
+<tr id="experiment-l1"><td><strong>有界连续潜变量</strong></td><td><span class="stat-good">-3.0%</span></td><td><span class="stat-good">-2.7%</span></td><td><span class="stat-good">-7.8 mm</span><br>[-34.3, +12.7]</td><td><span class="stat-good">-4.9 mm</span><br>[-31.2, +14.7]</td><td>81</td><td><span class="stat-good">-2.0%</span></td></tr>
+<tr id="experiment-l2"><td><strong>有界潜变量改成 FSQ</strong><p>对参考编码器已有的 32 个有界标量，每维开启 32 级 FSQ。前向取整再缩放，反向用直通估计传梯度。对照沿用同一有界映射的连续值。</p></td><td><span class="stat-bad">+4.8%</span></td><td><span class="stat-bad">+4.7%</span></td><td><span class="stat-good">-2.4 mm</span><br>[-22.5, +14.0]</td><td><span class="stat-good">-3.7 mm</span><br>[-23.5, +12.4]</td><td>81</td><td><span class="stat-good">-2.1%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">激活函数</th></tr>
+<tr id="experiment-w12"><td><strong>未加 LayerNorm 时换用 GELU</strong><p>在 Actor 和世界模型批量均为 2048 的配置上，将 Actor、Critic、动力学与终止头的隐藏层激活从 SiLU 换成 GELU。</p></td><td><span class="stat-good">-5.4%</span></td><td><span class="stat-good">-5.2%</span></td><td><span class="stat-good">-19.8 mm</span><br>[-39.3, -3.7]</td><td><span class="stat-good">-19.6 mm</span><br>[-38.9, -3.9]</td><td>80</td><td><span class="stat-bad">+0.4%</span></td></tr>
+<tr id="experiment-k61"><td><strong>使用参考直连时给世界模型和终止头换用 GELU</strong></td><td><span class="stat-bad">+1.0%</span></td><td><span class="stat-bad">+1.0%</span></td><td><span class="stat-good">-9.7 mm</span><br>[-22.5, +0.2]</td><td><span class="stat-good">-10.1 mm</span><br>[-23.0, -0.2]</td><td>92</td><td><span class="stat-good">-12.7%</span></td></tr>
+<tr id="experiment-k12"><td><strong>Actor 和 Critic 已有 LayerNorm 时换用 GELU</strong><p>保留 Actor 和 Critic 的 LayerNorm，将各网络的 SiLU 改为 GELU。</p></td><td><span class="stat-good">-3.2%</span></td><td><span class="stat-good">-2.9%</span></td><td><span class="stat-good">-3.4 mm</span><br>[-20.4, +10.2]</td><td><span class="stat-good">-4.7 mm</span><br>[-21.4, +8.8]</td><td>85</td><td><span class="stat-good">-3.0%</span></td></tr>
+<tr id="experiment-k43"><td><strong>仅WM及终止头采用GELU</strong></td><td><span class="stat-good">-2.0%</span></td><td><span class="stat-good">-2.0%</span></td><td><span class="stat-good">-4.0 mm</span><br>[-16.5, +7.1]</td><td><span class="stat-good">-2.9 mm</span><br>[-15.0, +8.1]</td><td>84</td><td><span class="stat-good">-2.8%</span></td></tr>
+<tr id="experiment-k42"><td><strong>仅Critic采用GELU</strong></td><td><span class="stat-good">-2.2%</span></td><td><span class="stat-good">-1.8%</span></td><td><span class="stat-good">-2.5 mm</span><br>[-14.6, +11.0]</td><td><span class="stat-good">-2.7 mm</span><br>[-15.0, +10.9]</td><td>84</td><td><span class="stat-bad">+0.3%</span></td></tr>
+<tr id="experiment-k60"><td><strong>使用参考直连时给各网络换用 GELU</strong></td><td><span class="stat-bad">+5.0%</span></td><td><span class="stat-bad">+4.6%</span></td><td><span class="stat-bad">+5.9 mm</span><br>[-18.4, +33.5]</td><td><span class="stat-bad">+5.6 mm</span><br>[-18.3, +32.7]</td><td>90</td><td><span class="stat-good">-11.8%</span></td></tr>
+<tr id="experiment-k41"><td><strong>仅Actor采用GELU</strong></td><td><span class="stat-good">-3.2%</span></td><td><span class="stat-good">-3.0%</span></td><td><span class="stat-bad">+8.6 mm</span><br>[-3.3, +21.8]</td><td><span class="stat-bad">+8.0 mm</span><br>[-3.5, +21.1]</td><td>85</td><td><span class="stat-good">-1.0%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">隐藏层归一化</th></tr>
+<tr id="experiment-w13"><td><strong>Actor 和 Critic 加 LayerNorm</strong><p>在 Actor 编码器、解码器和 Critic 的每个隐藏线性层后、SiLU 前加 LayerNorm。</p></td><td><span class="stat-good">-15.7%</span></td><td><span class="stat-good">-15.4%</span></td><td><span class="stat-good">-43.5 mm</span><br>[-71.3, -20.8]</td><td><span class="stat-good">-43.8 mm</span><br>[-71.7, -21.0]</td><td>82</td><td><span class="stat-bad">+1.8%</span></td></tr>
+<tr id="experiment-w3"><td><strong>世界模型 LayerNorm</strong></td><td><span class="stat-good">-4.6%</span></td><td><span class="stat-good">-4.1%</span></td><td><span class="stat-good">-4.6 mm</span><br>[-32.2, +14.8]</td><td><span class="stat-good">-6.6 mm</span><br>[-33.7, +12.3]</td><td>81</td><td><span class="stat-bad">+3.0%</span></td></tr>
+<tr id="experiment-k20"><td><strong>移除 Critic LayerNorm</strong><p>移除 Critic 隐藏层的 LayerNorm，保留 Actor 参考编码器和动作解码器的 LayerNorm。</p></td><td><span class="stat-bad">+0.2%</span></td><td><span class="stat-bad">+0.4%</span></td><td><span class="stat-good">-0.2 mm</span><br>[-16.5, +16.1]</td><td><span class="stat-bad">+0.5 mm</span><br>[-15.5, +16.6]</td><td>84</td><td><span class="stat-good">-4.0%</span></td></tr>
+<tr id="experiment-k19"><td><strong>移除 Actor LayerNorm</strong><p>移除 Actor 参考编码器和动作解码器隐藏层的 LayerNorm，保留 Critic 的 LayerNorm。</p></td><td><span class="stat-bad">+11.4%</span></td><td><span class="stat-bad">+11.5%</span></td><td><span class="stat-bad">+24.8 mm</span><br>[+3.6, +45.1]</td><td><span class="stat-bad">+25.1 mm</span><br>[+3.6, +45.3]</td><td>82</td><td><span class="stat-good">-4.4%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">输入归一化</th></tr>
+<tr id="experiment-w9"><td><strong>Actor、Critic 在线归一化</strong></td><td><span class="stat-good">-12.7%</span></td><td><span class="stat-good">-11.9%</span></td><td><span class="stat-good">-8.1 mm</span><br>[-20.7, +6.1]</td><td><span class="stat-good">-10.1 mm</span><br>[-22.3, +2.7]</td><td>81</td><td><span class="stat-bad">+3.8%</span></td></tr>
+<tr id="experiment-k40"><td><strong>Critic 输入加在线归一化</strong><p>Critic 对拼接后的状态、参考、仿真参数和误差做在线归一化。在每批真实回放的起点更新一次统计，想象展开与 Critic 小批拟合期间冻结统计。</p></td><td><span class="stat-bad">+0.5%</span></td><td><span class="stat-bad">+0.6%</span></td><td><span class="stat-bad">+5.1 mm</span><br>[-8.9, +21.8]</td><td><span class="stat-bad">+4.4 mm</span><br>[-9.3, +20.8]</td><td>84</td><td><span class="stat-bad">+2.9%</span></td></tr>
+<tr id="experiment-k39"><td><strong>Actor 输入加在线归一化</strong><p>Actor 用在线统计替换固定输入缩放。每次从真实仿真的最新本体帧更新一套矩，再从真实参考窗口更新一套矩。历史的 10 帧共用逐字段统计。</p></td><td><span class="stat-good">-2.3%</span></td><td><span class="stat-good">-1.8%</span></td><td><span class="stat-bad">+3.8 mm</span><br>[-9.5, +20.4]</td><td><span class="stat-bad">+6.2 mm</span><br>[-6.8, +22.1]</td><td>83</td><td><span class="stat-good">-1.4%</span></td></tr>
+<tr id="experiment-k6"><td><strong>批量为 2048 时给 Actor 和 Critic 加输入在线归一化</strong></td><td><span class="stat-bad">+0.9%</span></td><td><span class="stat-bad">+1.2%</span></td><td><span class="stat-bad">+19.7 mm</span><br>[+1.1, +43.1]</td><td><span class="stat-bad">+21.1 mm</span><br>[+2.5, +44.7]</td><td>83</td><td><span class="stat-bad">+0.9%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-w13">Actor 与 Critic 加 LayerNorm</a>使训练 Link 误差<span class="stat-good">降低 15.4%</span>、测试误差<span class="stat-good">降低 43.8 mm</span>；移除 Actor LayerNorm 后，测试误差<span class="stat-bad">增加 25.1 mm</span>。GELU 的收益依赖角色与配置：<a class="experiment-ref" href="#experiment-k61">仅用于世界模型与终止头</a>时测试误差<span class="stat-good">降低 10.1 mm</span>，全网替换未显示稳定收益。FSQ 的误差区间跨零，目前不足以认定量化能稳定提高精度。</p></section>
+<section class="ablation-study"><h3 id="ablation-optimizer">优化器与学习率<small> · 8 项</small></h3><p>按 Actor、Critic、世界模型分别测试 Adam／Muon 和学习率策略。</p><figure><a href="figures/ablation-class-optimizer.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-optimizer.png?v=curated-main-20261130" width="2100" height="1492" loading="lazy" alt="优化器与学习率的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">8 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">Actor优化器</th></tr>
+<tr id="experiment-k14"><td><strong>Actor 用 Muon 和 Adam</strong><p>只将 Actor 各 MLP 的中间线性层权重从 Adam 改用 Muon，保留其余参数的 Adam。Muon 权重衰减为 0.1。</p></td><td><span class="stat-good">-16.6%</span></td><td><span class="stat-good">-16.0%</span></td><td><span class="stat-good">-15.1 mm</span><br>[-36.2, +2.6]</td><td><span class="stat-good">-15.4 mm</span><br>[-36.5, +2.4]</td><td>85</td><td><span class="stat-good">-2.8%</span></td></tr>
+<tr id="experiment-u4"><td><strong>Actor 改为全 Adam</strong><p>只把官方 Actor 各参数组统一交给 fused Adam。Critic 和世界模型继续用官方的隐藏层 Muon、其余参数 Adam。</p></td><td><span class="stat-good">-9.5%</span></td><td><span class="stat-good">-8.3%</span></td><td><span class="stat-good">-15.2 mm</span><br>[-41.4, +9.8]</td><td><span class="stat-good">-13.4 mm</span><br>[-39.1, +10.9]</td><td>91</td><td><span class="stat-good">-0.3%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">世界模型优化器</th></tr>
+<tr id="experiment-k15"><td><strong>WM采用Muon与Adam</strong></td><td><span class="stat-good">-3.5%</span></td><td><span class="stat-good">-3.3%</span></td><td><span class="stat-good">-8.8 mm</span><br>[-24.1, +5.0]</td><td><span class="stat-good">-6.6 mm</span><br>[-21.7, +7.2]</td><td>85</td><td><span class="stat-bad">+2.3%</span></td></tr>
+<tr id="experiment-u5"><td><strong>世界模型改为全 Adam</strong><p>只把官方世界模型各参数组统一交给 fused Adam。Actor 和 Critic 保留原混合优化器。</p></td><td><span class="stat-bad">+8.2%</span></td><td><span class="stat-bad">+8.7%</span></td><td><span class="stat-bad">+12.0 mm</span><br>[-18.6, +38.9]</td><td><span class="stat-bad">+12.2 mm</span><br>[-17.8, +38.8]</td><td>92</td><td><span class="stat-good">-7.8%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">Critic与全网络优化器</th></tr>
+<tr id="experiment-u6"><td><strong>Critic 改为全 Adam</strong><p>只把官方 Critic 各参数组统一交给 fused Adam。Actor 和世界模型保留原混合优化器。</p></td><td><span class="stat-bad">+2.2%</span></td><td><span class="stat-bad">+2.3%</span></td><td><span class="stat-bad">+41.2 mm</span><br>[+0.0, +80.3]</td><td><span class="stat-bad">+41.6 mm</span><br>[+1.0, +80.3]</td><td>92</td><td><span class="stat-bad">+0.7%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">学习率策略</th></tr>
+<tr id="experiment-k51"><td><strong>固定 Critic 学习率</strong><p>将 Critic 学习率固定在 0.0002。Actor 和世界模型仍执行原学习率调度。</p></td><td><span class="stat-bad">+0.6%</span></td><td><span class="stat-bad">+0.6%</span></td><td><span class="stat-good">-10.1 mm</span><br>[-29.1, +7.4]</td><td><span class="stat-good">-8.7 mm</span><br>[-27.5, +8.7]</td><td>85</td><td><span class="stat-bad">+0.4%</span></td></tr>
+<tr id="experiment-k17"><td><strong>Actor 用 Adam 时固定学习率</strong></td><td><span class="stat-bad">+13.3%</span></td><td><span class="stat-bad">+12.5%</span></td><td><span class="stat-bad">+36.2 mm</span><br>[+20.5, +53.9]</td><td><span class="stat-bad">+35.6 mm</span><br>[+20.2, +52.7]</td><td>82</td><td><span class="stat-good">-1.8%</span></td></tr>
+<tr id="experiment-k18"><td><strong>Actor 用 Muon 时固定学习率</strong></td><td><span class="stat-bad">+21.1%</span></td><td><span class="stat-bad">+19.4%</span></td><td><span class="stat-bad">+39.6 mm</span><br>[+15.0, +70.8]</td><td><span class="stat-bad">+37.7 mm</span><br>[+13.5, +68.7]</td><td>85</td><td><span class="stat-bad">+0.7%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong>Actor 换 Adam 或 Muon 都呈改善趋势，但测试区间跨零，尚不足以排定两者优劣。<a class="experiment-ref" href="#experiment-k17">固定 Adam 的 Actor 学习率</a>与<a class="experiment-ref" href="#experiment-k18">固定 Muon 的 Actor 学习率</a>分别使测试 Link 误差<span class="stat-bad">增加 35.6 mm</span>、<span class="stat-bad">增加 37.7 mm</span>；仅 Critic 换全 Adam 也使误差<span class="stat-bad">增加 41.6 mm</span>。优先保留 Actor 学习率调度，优化器按网络角色分别选择。</p></section>
+<section class="ablation-study"><h3 id="ablation-objectives">奖励、价值目标与终止<small> · 10 项</small></h3><p>根部奖励权重与核、奖励对齐、回报形式、Actor／Critic 目标缩放、失败判据与惩罚。</p><figure><a href="figures/ablation-class-objectives.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-objectives.png?v=curated-main-20261130" width="2100" height="1492" loading="lazy" alt="奖励、价值目标与终止的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。本图显示按主要指标排序的前 8 项，其余保留项见下表。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">10 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">跟踪奖励与对齐</th></tr>
+<tr id="experiment-b3"><td><strong>加入骨盆位姿奖励</strong><p>加入全局骨盆位置和姿态两个指数跟踪奖励，权重均为 0.5，核宽度分别为 0.3 m 和 0.4 rad。真实奖励和想象奖励同步启用。</p></td><td><span class="stat-good">-1.3%</span></td><td><span class="stat-good">-0.1%</span></td><td><span class="stat-bad">+53.8 mm</span><br>[+12.0, +100.0]</td><td><span class="stat-bad">+62.3 mm</span><br>[+20.1, +108.5]</td><td>75</td><td><span class="stat-good">-1.1%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">奖励权重与核宽度</th></tr>
+<tr id="experiment-k27"><td><strong>骨盆位置权重提高到 1.0</strong><p>骨盆位置指数奖励权重从 0.5 提到 1.0。核宽度仍为 0.3 m，真实与想象奖励同步。</p></td><td><span class="stat-good">-17.8%</span></td><td><span class="stat-good">-15.8%</span></td><td><span class="stat-good">-21.5 mm</span><br>[-43.7, -3.0]</td><td><span class="stat-good">-19.3 mm</span><br>[-41.1, -1.2]</td><td>83</td><td><span class="stat-good">-2.3%</span></td></tr>
+<tr id="experiment-k63"><td><strong>根姿态核 0.4 → 0.3 rad</strong><p>将全局骨盆姿态指数奖励核从 0.4 收至 0.3 rad。真实与想象奖励同步，保持奖励权重。</p></td><td><span class="stat-bad">+2.7%</span></td><td><span class="stat-bad">+2.5%</span></td><td><span class="stat-good">-14.9 mm</span><br>[-30.0, +2.2]</td><td><span class="stat-good">-15.1 mm</span><br>[-30.0, +1.7]</td><td>91</td><td><span class="stat-good">-10.5%</span></td></tr>
+<tr id="experiment-k28"><td><strong>位置核收窄到 0.2 m</strong><p>保持骨盆位置奖励权重 0.5，将核宽度从 0.3 收至 0.2 m，真实与想象奖励同步。</p></td><td><span class="stat-good">-9.1%</span></td><td><span class="stat-good">-8.1%</span></td><td><span class="stat-good">-11.8 mm</span><br>[-27.0, +1.2]</td><td><span class="stat-good">-11.4 mm</span><br>[-26.6, +1.6]</td><td>84</td><td><span class="stat-good">-3.5%</span></td></tr>
+<tr id="experiment-k57"><td><strong>世界模型已有 LayerNorm 时将根位置核收窄至 0.2 m</strong></td><td><span class="stat-good">-8.5%</span></td><td><span class="stat-good">-7.7%</span></td><td><span class="stat-bad">+14.1 mm</span><br>[+2.0, +26.0]</td><td><span class="stat-bad">+10.5 mm</span><br>[-1.3, +22.2]</td><td>84</td><td><span class="stat-bad">+1.6%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">回报与价值目标</th></tr>
+<tr id="experiment-o2"><td><strong>Actor目标取消除以想象长度</strong></td><td><span class="stat-good">-3.0%</span></td><td><span class="stat-good">-2.4%</span></td><td><span class="stat-bad">+15.4 mm</span><br>[+0.3, +31.0]</td><td><span class="stat-bad">+17.0 mm</span><br>[+1.9, +32.6]</td><td>76</td><td><span class="stat-bad">+1.0%</span></td></tr>
+<tr id="experiment-s1"><td><strong>有限时域回报</strong></td><td><span class="stat-bad">+22.6%</span></td><td><span class="stat-bad">+22.6%</span></td><td><span class="stat-bad">+53.5 mm</span><br>[-23.5, +115.2]</td><td><span class="stat-bad">+54.3 mm</span><br>[-24.1, +117.2]</td><td>72</td><td><span class="stat-good">-1.6%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">终止与失败惩罚</th></tr>
+<tr id="experiment-w4"><td><strong>加入根位姿终止</strong><p>保留原根高度与倾斜限制，增加根三维位置误差 0.5 m 和全姿态角误差 1.0 rad 两个阈值。真实终止用硬判定，想象阶段用软生存门，新阈值的平滑尺度分别为 0.05 m 和 0.10 rad。</p></td><td><span class="stat-good">-39.7%</span></td><td><span class="stat-good">-33.1%</span></td><td><span class="stat-good">-26.9 mm</span><br>[-51.2, +0.5]</td><td><span class="stat-good">-14.0 mm</span><br>[-36.8, +12.2]</td><td>54</td><td><span class="stat-good">-0.3%</span></td></tr>
+<tr id="experiment-w5"><td><strong>加失败惩罚</strong><p>沿用新增根位姿终止。想象奖励额外扣 0.5×当前预测终止概率，由已有生存权重累计期望失败代价。</p></td><td><span class="stat-bad">+2.6%</span></td><td><span class="stat-bad">+2.6%</span></td><td><span class="stat-good">-3.7 mm</span><br>[-19.4, +8.1]</td><td><span class="stat-good">-4.1 mm</span><br>[-19.4, +6.8]</td><td>51</td><td><span class="stat-good">-1.8%</span></td></tr>
+<tr id="experiment-w2"><td><strong>解析终止</strong></td><td><span class="stat-bad">+3.0%</span></td><td><span class="stat-bad">+3.3%</span></td><td><span class="stat-bad">+6.6 mm</span><br>[-28.6, +33.5]</td><td><span class="stat-bad">+6.4 mm</span><br>[-28.6, +33.1]</td><td>79</td><td><span class="stat-good">-0.3%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-k27">提高骨盆位置奖励权重</a>使测试 Root、Link 误差分别<span class="stat-good">降低 21.5 mm</span>、<span class="stat-good">降低 19.3 mm</span>。收窄位置核在不同配置中方向相反，区间也跨零，未显示一致收益。<a class="experiment-ref" href="#experiment-o2">取消 Actor 目标的想象长度归一化</a>时，训练 Link 误差<span class="stat-good">降低 2.4%</span>，测试误差却<span class="stat-bad">增加 17.0 mm</span>；奖励和目标尺度需要同时看训练与测试表现。</p></section>
+<section class="ablation-study"><h3 id="ablation-actions">动作接口<small> · 2 项</small></h3><p>解码器动作是否叠加参考关节位置，分别观察不同优化器配置。</p><figure><a href="figures/ablation-class-actions.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-actions.png?v=curated-main-20261130" width="2100" height="630" loading="lazy" alt="动作接口的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">2 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">参考动作直连</th></tr>
+<tr id="experiment-k31"><td><strong>加参考动作直连</strong><p>对解码器输出叠加当帧参考关节位置减零位，再除以对应关节动作尺度所得的中心量。解码器因而学习参考姿态的修正量，历史、世界模型和 PD 都收到合成动作。</p></td><td><span class="stat-bad">+1.4%</span></td><td><span class="stat-bad">+0.8%</span></td><td><span class="stat-good">-12.8 mm</span><br>[-32.2, +3.8]</td><td><span class="stat-good">-12.7 mm</span><br>[-31.6, +3.9]</td><td>85</td><td><span class="stat-good">-2.8%</span></td></tr>
+<tr id="experiment-k55"><td><strong>Actor 和世界模型用 Muon 时加参考动作直连</strong><p>在 Actor 和世界模型均采用 Muon 混合优化的配置上，应用相同的参考关节位置直连，保留该父配置的优化器。</p></td><td><span class="stat-bad">+2.2%</span></td><td><span class="stat-bad">+1.3%</span></td><td><span class="stat-bad">+13.9 mm</span><br>[-3.5, +31.1]</td><td><span class="stat-bad">+11.5 mm</span><br>[-5.7, +28.2]</td><td>87</td><td><span class="stat-good">-1.0%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-k31">加入参考动作直连</a>在一种配置中使测试 Link 误差<span class="stat-good">降低 12.7 mm</span>，在<a class="experiment-ref" href="#experiment-k55">Actor 与世界模型使用 Muon 的配置</a>中则<span class="stat-bad">增加 11.5 mm</span>，两者区间均跨零。现有证据支持将直连作为条件性的接口选择，尚不支持把它视为普遍有效的精度改进。</p></section>
+<section class="ablation-study"><h3 id="sampling">参考起点采样<small> · 4 项</small></h3><p>均匀抽帧与低回报分箱概率上限。</p><figure><a href="figures/ablation-class-sampling.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-sampling.png?v=curated-main-20261130" width="2100" height="865" loading="lazy" alt="参考起点采样的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">4 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">均匀起点采样</th></tr>
+<tr id="experiment-k21"><td><strong>Actor 用 Adam 时改为均匀抽帧</strong><p>将按回报混合分箱改为全局均匀抽帧，长片段获选机会随帧数增加，起点仍限制在合法片段范围。</p></td><td><span class="stat-bad">+3.3%</span></td><td><span class="stat-bad">+3.1%</span></td><td><span class="stat-good">-5.2 mm</span><br>[-16.6, +7.8]</td><td><span class="stat-good">-5.2 mm</span><br>[-16.5, +7.7]</td><td>85</td><td><span class="stat-good">-0.5%</span></td></tr>
+<tr id="experiment-u9"><td><strong>官方采样改为均匀抽帧</strong><p>将官方 runner 与环境命令的起点采样切换到 uniform，直接从参考帧中抽取，取消回报与历史配额。</p></td><td><span class="stat-good">-3.7%</span></td><td><span class="stat-good">-3.6%</span></td><td><span class="stat-bad">+0.1 mm</span><br>[-22.4, +18.4]</td><td><span class="stat-bad">+1.5 mm</span><br>[-20.5, +19.1]</td><td>92</td><td><span class="stat-good">-2.2%</span></td></tr>
+<tr id="experiment-k22"><td><strong>Actor 用 Muon 时改为均匀抽帧</strong><p>在 Actor 已启用 Muon 混合优化的配置上执行相同的均匀抽帧实验，只切换采样模式。</p></td><td><span class="stat-good">-0.5%</span></td><td><span class="stat-good">-0.5%</span></td><td><span class="stat-bad">+9.2 mm</span><br>[-5.2, +28.7]</td><td><span class="stat-bad">+9.9 mm</span><br>[-4.4, +29.1]</td><td>86</td><td><span class="stat-good">-0.8%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">分箱概率上限</th></tr>
+<tr id="experiment-s2"><td><strong>对低回报分箱设概率上限</strong><p>只对本地混合采样的低回报分量设上限。若共有 B 个分箱，单箱最高为 min(1, 50/B)，将余量重分配给未饱和的箱，再与均匀和历史分布混合。</p></td><td><span class="stat-bad">+1.2%</span></td><td><span class="stat-bad">+1.9%</span></td><td><span class="stat-good">-35.3 mm</span><br>[-136.4, +32.1]</td><td><span class="stat-good">-35.8 mm</span><br>[-136.2, +30.8]</td><td>75</td><td><span class="stat-bad">+0.2%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-u9">将原采样改为均匀抽帧</a>的测试变化很小；在 Actor 分别使用 Adam、Muon 的配置中，Link 误差分别<span class="stat-good">降低 5.2 mm</span>、<span class="stat-bad">增加 9.9 mm</span>，区间均跨零。<a class="experiment-ref" href="#experiment-s2">限制低回报分箱的采样占比</a>呈改善趋势，但区间很宽。现有结果未支持统一替换采样方式，还需结合逐段误差与采样覆盖复核。</p></section>
+<section class="ablation-study"><h3 id="ablation-randomization">随机化与延迟<small> · 3 项</small></h3><p>物理参数随机化、外部推扰与执行延迟。</p><figure><a href="figures/ablation-class-randomization.png?v=curated-main-20261130" target="_blank"><img src="figures/ablation-class-randomization.png?v=curated-main-20261130" width="2100" height="708" loading="lazy" alt="随机化与延迟的训练耗时、测试与训练 Root 和 Link 位置误差变化百分比"></a><figcaption>每项改动依次展示耗时、测试 Root／Link、训练 Root／Link 五项变化百分比，以实心、两种斜线、圆点和交叉纹理区分。负值红色为改善，正值绿色为退化。训练误差取29k–30k更新区间日志均值，测试误差取该项修改前后共同通过轨迹的RMSE；各自相对于对应修改前数值计算百分比。</figcaption></figure>
+<details class="study-table ablation-detail"><summary><span class="ablation-summary-title">3 项主要改动、训练指标与测试证据</span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed">点击展开</span><span class="when-open">点击收起</span></span></summary><div class="scroll"><table><thead><tr><th>具体改动与实现</th><th>训练 Root Δ</th><th>训练 Link Δ</th><th>测试 Root Δ及95%区间</th><th>测试 Link Δ及95%区间</th><th>测试共同轨迹</th><th>耗时 Δ</th></tr></thead><tbody>
+<tr class="ablation-subgroup"><th colspan="7">物理参数与上下文</th></tr>
+<tr id="experiment-d1"><td><strong>丰富训练域随机化</strong></td><td><span class="stat-bad">+14.8%</span></td><td><span class="stat-bad">+14.5%</span></td><td><span class="stat-good">-8.4 mm</span><br>[-33.7, +8.6]</td><td><span class="stat-good">-8.0 mm</span><br>[-33.2, +9.0]</td><td>81</td><td><span class="stat-bad">+0.1%</span></td></tr>
+<tr class="ablation-subgroup"><th colspan="7">推扰与执行延迟</th></tr>
+<tr id="experiment-p1"><td><strong>训练加入随机推扰</strong></td><td><span class="stat-bad">+3.3%</span></td><td><span class="stat-bad">+4.2%</span></td><td><span class="stat-bad">+11.3 mm</span><br>[-25.7, +46.1]</td><td><span class="stat-bad">+10.6 mm</span><br>[-25.7, +44.9]</td><td>81</td><td><span class="stat-good">-2.2%</span></td></tr>
+<tr id="experiment-p2"><td><strong>训练加入执行延迟</strong></td><td><span class="stat-bad">+10.4%</span></td><td><span class="stat-bad">+10.1%</span></td><td><span class="stat-bad">+13.8 mm</span><br>[-1.8, +32.7]</td><td><span class="stat-bad">+18.3 mm</span><br>[+3.2, +37.0]</td><td>79</td><td><span class="stat-good">-3.0%</span></td></tr>
+</tbody></table></div></details>
+<p class="ablation-analysis"><strong>结果分析：</strong><a class="experiment-ref" href="#experiment-d1">丰富域随机化</a>使训练 Link 误差<span class="stat-bad">增加 14.5%</span>，名义测试的改善未超过不确定区间；<a class="experiment-ref" href="#experiment-p2">加入执行延迟</a>使测试 Link 误差<span class="stat-bad">增加 18.3 mm</span>。随机推扰的测试区间也跨零。这些设置可能增加训练难度，其部署收益仍需对相应模型单独做受扰或延迟评测，不能由无扰动精度直接推出。</p></section>
+  <h2 id="recipe">推荐优化方向</h2>
+  <p class="direction-intro">依据各模块消融，归纳值得尝试的修改及其适用条件。优先级反映现有证据强弱；不同配置下的收益不可直接相加，组合后仍需验证。</p>
+  <div class="direction-grid">
+<article class="direction-card" aria-labelledby="direction-title-0"><div class="direction-card-heading"><strong id="direction-title-0">执行提速</strong><span class="direction-priority">优先尝试</span></div><p class="direction-advice">把逐项运算改为批量计算，再评估编译与更新图捕获。</p><p class="direction-gain"><strong>可能改善</strong>减少 FK、奖励与策略更新的执行开销。</p><p class="direction-proof"><strong>实验依据</strong>批量 FK 与奖励耗时降低 63.7%；完整 Actor 更新图降低 38.0%，但 Link 误差增加 21.4 mm。</p><p class="direction-caveat"><strong>适用边界</strong>参考预取单独使用未提速；更新图捕获应同时检查精度。</p><div class="direction-links"><a href="#experiment-v2">批量运算</a><a href="#experiment-v10">更新图捕获</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-1"><div class="direction-card-heading"><strong id="direction-title-1">训练预算</strong><span class="direction-priority">按资源取舍</span></div><p class="direction-advice">先优化执行效率，再考虑降低批量或拟合次数。</p><p class="direction-gain"><strong>可能改善</strong>在资源受限时缩短训练时间。</p><p class="direction-proof"><strong>实验依据</strong>批量降至 2048 节省 47.1% 耗时，Link 误差增加 29.2 mm；Critic 减至两轮仅节省 4.1%。</p><p class="direction-caveat"><strong>适用边界</strong>预算削减并非无损提速；需要跟踪精度时，不宜优先削减。</p><div class="direction-links"><a href="#experiment-v6">缩小批量</a><a href="#experiment-v7">减少拟合</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-2"><div class="direction-card-heading"><strong id="direction-title-2">参考与观测</strong><span class="direction-priority">优先尝试</span></div><p class="direction-advice">补充参考根姿态，并保留 Critic 所需的跟踪与相对位置信息。</p><p class="direction-gain"><strong>可能改善</strong>改善全身跟踪，减少根部信息不足。</p><p class="direction-proof"><strong>实验依据</strong>未来或历史根姿态分别降低 Link 误差 230.3、225.4 mm；压缩后补回 Critic 相对位置也有收益。</p><p class="direction-caveat"><strong>适用边界</strong>历史与未来信号不能简单叠加收益；字段价值比单纯增加维度更重要。</p><div class="direction-links"><a href="#experiment-a1">未来根姿态</a><a href="#experiment-a2">历史根姿态</a><a href="#experiment-k36">相对位置信息</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-3"><div class="direction-card-heading"><strong id="direction-title-3">世界模型</strong><span class="direction-priority">条件性尝试</span></div><p class="direction-advice">先匹配预测目标与误差尺度，再验证模型容量和预热。</p><p class="direction-gain"><strong>可能改善</strong>提高动力学拟合质量，减少想象误差。</p><p class="direction-proof"><strong>实验依据</strong>速度增量积分预测使 Link 误差增加 27.0 mm；随后恢复原误差尺度降低 20.1 mm。</p><p class="direction-caveat"><strong>适用边界</strong>缩窄网络可能损失精度；预热要区分额外采样与额外拟合的贡献。</p><div class="direction-links"><a href="#experiment-w15">预测目标</a><a href="#experiment-w16">误差尺度</a><a href="#ablation-world">预热与采样分析</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-4"><div class="direction-card-heading"><strong id="direction-title-4">网络与归一化</strong><span class="direction-priority">优先尝试</span></div><p class="direction-advice">先验证 Actor／Critic 的 LayerNorm，再分网络选择激活函数。</p><p class="direction-gain"><strong>可能改善</strong>改善优化稳定性与跟踪精度。</p><p class="direction-proof"><strong>实验依据</strong>Actor／Critic 加 LayerNorm 降低 Link 误差 43.8 mm；参考直连配置中，仅世界模型与终止头换 GELU 降低 10.1 mm。</p><p class="direction-caveat"><strong>适用边界</strong>局部激活替换的收益不能推广到全网；FSQ 尚未显示明确精度收益。</p><div class="direction-links"><a href="#experiment-w13">LayerNorm</a><a href="#experiment-k61">局部 GELU</a><a href="#experiment-l2">FSQ</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-5"><div class="direction-card-heading"><strong id="direction-title-5">优化器与学习率</strong><span class="direction-priority">优先保留调度</span></div><p class="direction-advice">分别验证 Actor、Critic 与世界模型的优化器，保留 Actor 学习率调度。</p><p class="direction-gain"><strong>可能改善</strong>改善收敛过程，避免不同网络相互牵制。</p><p class="direction-proof"><strong>实验依据</strong>固定 Actor 学习率在 Adam、Muon 配置下均退化；仅 Critic 换全 Adam 使 Link 误差增加 41.6 mm。</p><p class="direction-caveat"><strong>适用边界</strong>Actor 使用 Adam 或 Muon 的改善区间均跨零，不能据此判定一种优化器普遍更优。</p><div class="direction-links"><a href="#experiment-k17">Adam 固定学习率</a><a href="#experiment-k18">Muon 固定学习率</a><a href="#experiment-u6">Critic 优化器</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-6"><div class="direction-card-heading"><strong id="direction-title-6">跟踪目标与奖励</strong><span class="direction-priority">优先尝试</span></div><p class="direction-advice">适当提高根位置奖励权重；核宽度与损失尺度分别验证。</p><p class="direction-gain"><strong>可能改善</strong>协调 Root 与 Link 精度，避免单项指标改善掩盖退化。</p><p class="direction-proof"><strong>实验依据</strong>骨盆位置权重 0.5 → 1.0，Root／Link 误差降低 21.5／19.3 mm。</p><p class="direction-caveat"><strong>适用边界</strong>收窄位置核在不同归一化配置中方向相反；训练误差降低也不保证测试改善。</p><div class="direction-links"><a href="#experiment-k27">根位置权重</a><a href="#experiment-k28">位置核宽度</a><a href="#experiment-k57">归一化依赖</a><a href="#experiment-o2">训练与测试差异</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-7"><div class="direction-card-heading"><strong id="direction-title-7">动作接口</strong><span class="direction-priority">条件性尝试</span></div><p class="direction-advice">保留完整参考信息，单独验证参考动作直连。</p><p class="direction-gain"><strong>可能改善</strong>为策略提供更直接的动作先验。</p><p class="direction-proof"><strong>实验依据</strong>参考直连在两种优化器配置中分别改善与退化，测试区间均跨零。</p><p class="direction-caveat"><strong>适用边界</strong>暂不能视为通用精度优化；需结合优化器与观测配置评估。</p><div class="direction-links"><a href="#experiment-k31">参考直连</a><a href="#experiment-k55">另一优化器配置</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-8"><div class="direction-card-heading"><strong id="direction-title-8">参考起点采样</strong><span class="direction-priority">按片段验证</span></div><p class="direction-advice">对照自适应与均匀采样，同时检查困难片段和后续片段的覆盖。</p><p class="direction-gain"><strong>可能改善</strong>改善训练资源分配，减少局部片段被忽略。</p><p class="direction-proof"><strong>实验依据</strong>均匀采样在 Adam 与 Muon 配置下方向相反；限制低回报 bin 权重的收益区间也跨零。</p><p class="direction-caveat"><strong>适用边界</strong>现有结果不足以支持统一更换采样器；应先定位采样不足与跟踪失败的关系。</p><div class="direction-links"><a href="#experiment-k21">Adam 下均匀采样</a><a href="#experiment-k22">Muon 下均匀采样</a><a href="#experiment-s2">采样权重限制</a></div></article>
+<article class="direction-card" aria-labelledby="direction-title-9"><div class="direction-card-heading"><strong id="direction-title-9">随机化与延迟</strong><span class="direction-priority">按部署需求</span></div><p class="direction-advice">按实际扰动与延迟范围加入随机化，并做相应受扰测试。</p><p class="direction-gain"><strong>可能改善</strong>有针对性地提高部署鲁棒性。</p><p class="direction-proof"><strong>实验依据</strong>执行延迟训练使名义测试 Link 误差增加 18.3 mm；其他随机化的名义精度改善未超过不确定区间。</p><p class="direction-caveat"><strong>适用边界</strong>名义精度不能证明抗扰收益；需把精度代价与目标扰动下的表现一起评估。</p><div class="direction-links"><a href="#experiment-p2">执行延迟</a><a href="#experiment-d1">域随机化</a><a href="#experiment-p1">随机推扰</a></div></article>
+  </div>
+  <h2 id="results">固定测试结果</h2>
+  <p>基于前述模块消融与组合对比实验，我们综合跟踪精度、训练效率及不同配置下的表现，构建了 DobotMimic。以下将其与 SuperMimic、PartyMimic 在统一测试条件下进行对比，检验整体方案的效果。</p>
+  <div class="scroll comparison-summary" role="region" tabindex="0" aria-labelledby="comparison-title" aria-describedby="comparison-method">
+    <div class="comparison-summary-row">
+      <h3 id="comparison-title"><span class="method-dobot">DobotMimic</span>相对于<span class="method-super">SuperMimic</span></h3>
+      <div>Link 位置误差 <strong data-stat="linkImprovement"></strong></div>
+      <div>根位置误差 <strong data-stat="rootPositionImprovement"></strong></div>
+    </div>
+    <div class="comparison-summary-row" data-party-comparison hidden>
+      <h3 id="comparison-party"><span class="method-dobot">DobotMimic</span>相对于 <span class="method-party">PartyMimic</span></h3>
+      <div>Link 位置误差 <strong data-party-stat="linkImprovement"></strong></div>
+      <div>根位置误差 <strong data-party-stat="rootPositionImprovement"></strong></div>
+    </div>
+  </div>
+  <p class="note" id="comparison-method" data-repeat-basis>误差来自固定测试集，在全部评估配置共同通过的轨迹上等权平均。</p>
+
+  <p>各方法使用同一 Dobot Lumo 轨迹库和 30k 次 Actor 更新。完整通过按全部 110 条计。误差取图中全部 <strong data-benchmark-models>137</strong> 个模型共同通过的 <strong data-benchmark-common></strong> 条，每条轨迹等权。</p>
+  <div class="scroll" tabindex="0" aria-label="固定测试结果">
+    <table>
+      <thead><tr><th scope="col">模型</th><th scope="col" class="n">训练耗时 Δ</th><th scope="col" class="n">完整通过</th><th scope="col" class="n">Link 位置<br>（mm）</th><th scope="col" class="n">Root 位置<br>（mm）</th><th scope="col" class="n">Link 姿态<br>（rad）</th><th scope="col" class="n">Root 姿态<br>（rad）</th><th scope="col" class="n">关节位置<br>（rad）</th></tr></thead>
+      <tbody id="model-results"></tbody>
+    </table>
+  </div>
+  <p class="note" data-benchmark-methods>耗时变化以SuperMimic为参照。</p>
+  <figure>
+    <img src="figures/error-vs-training.png?v=legend-outside-v3" width="1420" height="500" alt="所有实验的 Root 与 Link 位置、姿态 RMSE，两张并排散点图。">
+    <figcaption>每点一个配置，越靠左下表示两种位置误差越小。误差范围使用与表格相同的共同通过集。</figcaption>
+  </figure>
+  <details open class="study-table">
+    <summary>固定评测的通过条件</summary>
+    <p class="note">物理200 Hz、控制50 Hz；按参考首帧的位姿与速度复位。关闭执行延迟、域随机化和辅助力，完成全部N−1个控制步且满足以下条件才算通过。</p>
+    <ol>
+      <li>任一控制步的骨盆高度偏差不超过0.20 m。</li>
+      <li>投影重力z分量差不超过0.8。</li>
+      <li>状态和动作均为有限数；非有限数使评估无效。</li>
+      <li>每个控制步计算全部29个受控关节的位置RMSE，任一步超过0.30 rad即失败；此处不跨时间平均。</li>
+    </ol>
+  </details>
+
+  <h2 id="videos">同轨迹推理对照</h2>
+  <p>所有视频从左至右依次为 SuperMimic(红色)、PartyMimic(黄色)、DobotMimic(蓝色)。三者使用同一参考首帧、世界坐标和同步视角。</p>
+  <h3 id="videos-simple">简单动作</h3>
+  <p>三段分别考查起跳转体、速度切换和低姿态转向。三种模型的完成情况见逐段结果。</p>
+  <div class="videos paired-rollouts">
+    <figure>
+      <div class="action-video-title">转身跳跃</div>
+      <video controls muted playsinline preload="none" poster="videos/spin-jump.jpg?v=title-hierarchy-v12" src="videos/spin-jump.mp4?v=title-hierarchy-v12" aria-label="转身跳跃的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="转身跳跃的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+    <figure>
+      <div class="action-video-title">快速变速</div>
+      <video controls muted playsinline preload="none" poster="videos/speed-transition.jpg?v=title-hierarchy-v12" src="videos/speed-transition.mp4?v=title-hierarchy-v12" aria-label="快速变速的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="快速变速的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+    <figure>
+      <div class="action-video-title">低姿行走与转身</div>
+      <video controls muted playsinline preload="none" poster="videos/crouch-turn.jpg?v=title-hierarchy-v12" src="videos/crouch-turn.mp4?v=title-hierarchy-v12" aria-label="低姿行走与转身的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="低姿行走与转身的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+  </div>
+  
+
+  <h3 id="videos-basic">基础动作</h3>
+  <div class="videos paired-rollouts">
+    <figure>
+      <div class="action-video-title">双手挥手</div>
+      <video controls muted playsinline preload="none" poster="videos/two-hand-wave.jpg?v=title-hierarchy-v12" src="videos/two-hand-wave.mp4?v=title-hierarchy-v12" aria-label="双手挥手的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="双手挥手的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+    <figure>
+      <div class="action-video-title">小物体抬取动作</div>
+      <video controls muted playsinline preload="none" poster="videos/lifting.jpg?v=title-hierarchy-v12" src="videos/lifting.mp4?v=title-hierarchy-v12" aria-label="弯腰抬取动作的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-lifting-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-lifting-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="小物体抬取动作的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+    <figure>
+      <div class="action-video-title">弧线行走</div>
+      <video controls muted playsinline preload="none" poster="videos/turning-walk.jpg?v=original-length-restored-v15" src="videos/turning-walk.mp4?v=original-length-restored-v15" aria-label="弧线行走的SuperMimic、PartyMimic 和DobotMimic对照"></video>
+      <a href="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" target="_blank"><img class="replay-errors" src="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" width="1420" height="350" loading="lazy" alt="弧线行走的Root与Link位置偏差随时间变化"></a>
+      
+    </figure>
+  </div>
+  
+
+  <h3 id="flip-specialists">高难度动作</h3>
+  <p>三种模型分别从各自的 30k 权重出发，在数据集的同一批 407 条空翻标注轨迹上各续训 3,000 次 Actor 更新。首帧闭环评测仅统计平地起落、参考中完成倒置和回正的 77 条动作。</p>
+  <div class="scroll" tabindex="0" aria-label="三模型空翻评测结果">
+    <table>
+      <thead><tr><th scope="col">模型</th><th scope="col" class="n">完整空翻</th><th scope="col" class="n">跟踪全段</th></tr></thead>
+      <tbody>
+        <tr><td style="color:#c62828">SuperMimic</td><td class="n stat-good">56/77</td><td class="n stat-good">72/77</td></tr>
+        <tr><td style="color:#d6a124">PartyMimic</td><td class="n stat-bad">50/77</td><td class="n stat-bad">64/77</td></tr>
+        <tr class="ours"><td style="color:#2864b4">DobotMimic</td><td class="n">51/77</td><td class="n">67/77</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">采用关节 RMSE &lt;0.30 rad 的严格条件时，三者均为 0 条通过，因此本表关闭该条件。</p>
+  <p>在这 77 条平地起落动作中，三者共同完成 <strong>47</strong> 条。下方按不同旋转类型展示 4 条三者共同通过的动作。三栏从左至右为SuperMimic、PartyMimic、DobotMimic，误差值顺序相同。</p>
+  <p class="note">完整空翻要求跟踪全段、空中倒置，并在结束时由足部支撑且保持直立。视频展示对训练轨迹的掌握情况。</p>
+  <div class="videos paired-rollouts three-policy-replays">
+    <figure>
+      <div class="action-video-title">前空翻</div>
+      <video controls muted playsinline preload="none" poster="videos/library-front-somersault.jpg?v=title-hierarchy-v12" src="videos/library-front-somersault.mp4?v=title-hierarchy-v12" aria-label="前空翻三模型同步对照"></video>
+      <a href="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="前空翻的Root与Link位置偏差随时间变化"></a>
+      <figcaption>首尾根高度差 3.3 cm</figcaption>
+    </figure>
+    <figure>
+      <div class="action-video-title">后空翻</div>
+      <video controls muted playsinline preload="none" poster="videos/library-back-somersault.jpg?v=title-hierarchy-v12" src="videos/library-back-somersault.mp4?v=title-hierarchy-v12" aria-label="后空翻三模型同步对照"></video>
+      <a href="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="后空翻的Root与Link位置偏差随时间变化"></a>
+      <figcaption>首尾根高度差 1.0 cm</figcaption>
+    </figure>
+    <figure>
+      <div class="action-video-title">侧空翻</div>
+      <video controls muted playsinline preload="none" poster="videos/library-side-somersault.jpg?v=title-hierarchy-v12" src="videos/library-side-somersault.mp4?v=title-hierarchy-v12" aria-label="侧空翻三模型同步对照"></video>
+      <a href="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="侧空翻的Root与Link位置偏差随时间变化"></a>
+      <figcaption>首尾根高度差 1.6 cm</figcaption>
+    </figure>
+    <figure>
+      <div class="action-video-title">斜轴空翻</div>
+      <video controls muted playsinline preload="none" poster="videos/library-oblique-somersault.jpg?v=title-hierarchy-v12" src="videos/library-oblique-somersault.mp4?v=title-hierarchy-v12" aria-label="斜轴空翻三模型同步对照"></video>
+      <a href="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="斜轴空翻的Root与Link位置偏差随时间变化"></a>
+      <figcaption>首尾根高度差 0.1 cm</figcaption>
+    </figure>
+  </div>
+
+  <div id="flip-challenging-replays">
+  <p>以下两条侧向翻转从原参考第二帧初始化，完整推理至结束；场景仅有平面地面。曲线与视频使用同一次推理，保留原动作时间。</p>
+  <div class="videos paired-rollouts three-policy-replays">
+    <figure>
+      <div class="action-video-title">侧向翻转（一）</div>
+      <video controls muted playsinline preload="none" poster="videos/failed-side-35-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-35-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（一）三模型均失败的同步推理对照"></video>
+      <a href="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（一）的Root与Link位置偏差随时间变化"></a>
+      <figcaption>三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</figcaption>
+    </figure>
+    <figure>
+      <div class="action-video-title">侧向翻转（二）</div>
+      <video controls muted playsinline preload="none" poster="videos/failed-side-54-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-54-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（二）三模型均失败的同步推理对照"></video>
+      <a href="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（二）的Root与Link位置偏差随时间变化"></a>
+      <figcaption>三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</figcaption>
+    </figure>
+  </div>
+  </div>
+
+  <h2 id="robustness">拓展：抗扰动与自恢复</h2>
+  <p>在 DobotMimic 的基础上，进一步优化网络架构、加入抗扰动与自恢复设计，得到 <strong class="stable-model-name">Stable DobotMimic</strong>。</p>
+  <h3 id="robustness-motion">失稳与恢复对比</h3>
+  <p>以下视频独立于前文的空翻专项评测。两种模型均未经过空翻专项训练，仅用于展示 Stable DobotMimic 相比普通 DobotMimic 的抗扰动与自恢复能力。</p>
+  <div class="videos paired-rollouts">
+    <figure>
+      <div class="action-video-title">侧向翻转后的恢复</div>
+      <video controls muted playsinline preload="none" poster="videos/nominal-side-35-extended-dobot-stable.jpg?v=title-hierarchy-v12" src="videos/nominal-side-35-extended-dobot-stable.mp4?v=title-hierarchy-v12" aria-label="侧向翻转后的恢复普通DobotMimic与Stable DobotMimic前后对照"></video>
+      <figcaption>左：DobotMimic；右：Stable DobotMimic。原参考结束后保持末帧，继续闭环控制 2 秒。两者均倒地，Stable 随后恢复站立；普通模型在视频结束时仍未站起。</figcaption>
+    </figure>
+  </div>
+  <h3 id="robustness-push">四档推力对照</h3>
+  <p class="push-position-note">同等推力下，结合倒地与恢复情况，以及本体相对参考的水平位置偏差，评估位置保持和回位能力。</p>
+  <p>三者从相同初始状态开始跟踪同一段舞蹈参考，在第 3 秒向躯干施加世界坐标 +X 方向、持续 0.2 秒的推力。四档分别为 100、400、700、1000 N；三栏依次为 <span class="push-super">SuperMimic</span>、<span class="push-party">PartyMimic</span>、<span class="stable-model-name">Stable DobotMimic</span>。</p>
+  <div class="videos paired-rollouts three-policy-replays">
+    <figure>
+      <div class="push-video-title">100 N · 0.2 秒</div>
+      <video controls muted playsinline preload="none" poster="videos/push-100n.jpg?v=title-hierarchy-v12" src="videos/push-100n.mp4?v=title-hierarchy-v12" aria-label="100牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
+      <figcaption>SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。本段对比中，仅 Stable DobotMimic 在推扰后自动回到参考位置附近，另外两者仍保留明显的位置偏移。</figcaption>
+    </figure>
+    <figure>
+      <div class="push-video-title">400 N · 0.2 秒</div>
+      <video controls muted playsinline preload="none" poster="videos/push-400n.jpg?v=title-hierarchy-v12" src="videos/push-400n.mp4?v=title-hierarchy-v12" aria-label="400牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
+      <figcaption>SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。</figcaption>
+    </figure>
+    <figure>
+      <div class="push-video-title">700 N · 0.2 秒</div>
+      <video controls muted playsinline preload="none" poster="videos/push-700n.jpg?v=title-hierarchy-v12" src="videos/push-700n.mp4?v=title-hierarchy-v12" aria-label="700牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
+      <figcaption>SuperMimic：5.68 s 重新站起，5.72 s 恢复姿态与关节跟踪；PartyMimic：9.82 s 重新站起，9.82 s 恢复姿态与关节跟踪；Stable DobotMimic：9.02 s 重新站起，10.06 s 恢复姿态与关节跟踪。</figcaption>
+    </figure>
+    <figure>
+      <div class="push-video-title">1000 N · 0.2 秒</div>
+      <video controls muted playsinline preload="none" poster="videos/push-1000n.jpg?v=title-hierarchy-v12" src="videos/push-1000n.mp4?v=title-hierarchy-v12" aria-label="1000牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
+      <figcaption>SuperMimic：6.72 s 重新站起，6.88 s 恢复姿态与关节跟踪；PartyMimic：未达到倒地判据；Stable DobotMimic：5.92 s 重新站起，8.12 s 恢复姿态与关节跟踪。</figcaption>
+    </figure>
+  </div>
+  <p class="note">本节为同一动作上的四档推力展示，不能据此推断普遍成功率；推力大小与倒地结果不一定单调。Stable 模型经过额外恢复训练，此处不作相同训练预算的消融比较。</p>
+
+  <h2 id="use">复现与数据</h2>
+  <p>本研究基于 <a href="https://github.com/HybridRobotics/supermimic" target="_blank" rel="noopener noreferrer">SuperMimic</a> 与 <a href="https://github.com/Roboparty/PartyMimic" target="_blank" rel="noopener noreferrer">PartyMimic</a> 的开源实现开展 Dobot Lumo 机器人适配、系统消融与对照评测。</p>
+  <p>模型能力与训练数据密切相关。本页面实验均在相同数据集与受控条件下开展对比，结果仅供参考，不作为评价不同框架整体优劣的依据。</p>
+
+  <footer><a href="https://github.com/DynamiX-Loop/mimic_portal" target="_blank" rel="noopener noreferrer">MimicPortal GitHub</a> · <a href="#top">返回顶部</a></footer>
+</main>
+<noscript><p>启用 JavaScript 后显示结果表。图表与逐动作数据可以直接查看。</p></noscript>
+</body>
+</html>
