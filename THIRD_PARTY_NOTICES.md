@@ -1,10 +1,34 @@
 # Third-party notices
 
-PartyMimic is derived from [BlinkMimic](https://github.com/fuyichen0725/blinkmimic) (Fuyi Chen, MIT License, notice in
-`LICENSE`). Portions of `src/partymimic/` and `tools/` come from
+The differentiable world model and BPTT framework implemented in this codebase originate from
+[SuperMimic](https://github.com/HybridRobotics/supermimic) (The SuperMimic Authors, Apache License 2.0, full text in
+`LICENSE`). PartyMimic is derived from [BlinkMimic](https://github.com/fuyichen0725/blinkmimic) (Fuyi Chen, MIT License,
+notice in `LICENSE`). Portions of `src/mimicportal/` and `tools/` come from
 [supermimic_vibed](https://github.com/zita-ch/supermimic_vibed) (Chong Zhang) and
 [InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack) (Huy-Quang-Dao), used under their MIT Licenses,
 reproduced below.
+
+## SuperMimic
+
+Repository: [HybridRobotics/supermimic](https://github.com/HybridRobotics/supermimic)  
+Paper: *SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model* ([arXiv:2610.28480](https://arxiv.org/abs/2610.28480))
+
+```
+Copyright 2026 The SuperMimic Authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+See `LICENSE` for the full text of the Apache License, Version 2.0.
 
 ## InstantTrack
 

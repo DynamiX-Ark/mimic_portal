@@ -186,7 +186,7 @@ def check():
     torch.manual_seed(0)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     # 1. MuonAdam split
-    from partymimic.networks import Policy
+    from mimicportal.networks import Policy
 
     pi = Policy(20, 30, 5, hist=3, enc_hidden=(64, 32, 16), dec_hidden=(64, 32, 16))
     oa = MuonAdam(pi, [pi.enc, pi.dec], lr=1e-3, fused=False)

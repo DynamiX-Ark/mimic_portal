@@ -18,8 +18,8 @@ import numpy as np
 from mjlab.actuator import BuiltinPositionActuatorCfg
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 
-from partymimic.motion import load_npz
-from partymimic.robot import RobotSpec
+from mimicportal.motion import load_npz
+from mimicportal.robot import RobotSpec
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 MJCF_PATH = os.path.join(REPO, "data", "rp1_28dof_mjlab", "rp1_28dof.xml")

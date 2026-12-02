@@ -44,7 +44,7 @@ def build(model_file: str, anchor: str, future: int) -> dict:
 
 
 def build_blink(model_file: str, future: int) -> dict:
-    """PartyMimic policy (export_deploy_onnx.py): same G1 constants, pelvis-rooted inputs, frames f..f+K+1."""
+    """MimicPortal policy (export_deploy_onnx.py): same G1 constants, pelvis-rooted inputs, frames f..f+K+1."""
     cfg = build(model_file, "pelvis", future)
     steps = list(range(-1, future + 1))
     cfg["motion"].update(future_steps=steps, body_names=["pelvis"])
@@ -58,7 +58,7 @@ def build_blink(model_file: str, future: int) -> dict:
 
 
 def build_blink_robot(model_file: str, future: int, spec) -> dict:
-    """PartyMimic policy of another robot (a partymimic RobotSpec, e.g. rp1): gains, action scales, default pose and
+    """MimicPortal policy of another robot (a mimicportal RobotSpec, e.g. rp1): gains, action scales, default pose and
     bodies from the spec and its MJCF; inputs as build_blink, rooted at the spec's root body."""
     import re
 

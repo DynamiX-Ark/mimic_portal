@@ -1,8 +1,8 @@
-"""Evaluate many checkpoints of a run at once (same protocol as partymimic.evaluate, App. F.1).
+"""Evaluate many checkpoints of a run at once (same protocol as mimicportal.evaluate, App. F.1).
 
 Each checkpoint gets its own block of C worlds (one per clip) in a single simulator, so M checkpoints
 cost about as much wall-clock as one: evaluation is latency-bound at C = 40 worlds. Results are
-appended to ``<run_dir>/eval.csv`` (``eval_r<reps>.csv`` with --reps) in the format of ``partymimic.evaluate``.
+appended to ``<run_dir>/eval.csv`` (``eval_r<reps>.csv`` with --reps) in the format of ``mimicportal.evaluate``.
 
     python tools/eval_batch.py --run_dir logs/<run> --group 26 --reps 4
 """
@@ -24,14 +24,14 @@ args = parser.parse_args()
 
 import torch
 
-import partymimic.networks as networks
-from partymimic.dr import XiLayout
-from partymimic.env import TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MAX_STEP_REWARD, MDP
-from partymimic.motion import MotionLib
-from partymimic.networks import Policy, check_pruned, policy_kwargs
-from partymimic.robot import get_robot
+import mimicportal.networks as networks
+from mimicportal.dr import XiLayout
+from mimicportal.env import TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MAX_STEP_REWARD, MDP
+from mimicportal.motion import MotionLib
+from mimicportal.networks import Policy, check_pruned, policy_kwargs
+from mimicportal.robot import get_robot
 
 torch.backends.cuda.matmul.allow_tf32 = True
 dev = "cuda:0"

@@ -1,9 +1,9 @@
-"""Export a PartyMimic policy checkpoint to an ONNX with raw sim2real inputs (same design as export_onnx.py).
+"""Export a MimicPortal policy checkpoint to an ONNX with raw sim2real inputs (same design as export_onnx.py).
 
-PartyMimic's policy sees, per history step, [joint pos - default, joint vel, root angular velocity (body),
+MimicPortal's policy sees, per history step, [joint pos - default, joint vel, root angular velocity (body),
 projected gravity, previous action, 6D of R_root^T R_ref_root(f)] and a goal of K future reference frames
 f+1..f+K: [heading-frame root displacement, heading-frame 6D orientation, root linear / angular velocity in the
-frame's own root frame, joint pos, 0.1 * joint vel] (partymimic.motion.MotionLib.goal). The graph rebuilds both
+frame's own root frame, joint pos, 0.1 * joint vel] (mimicportal.motion.MotionLib.goal). The graph rebuilds both
 from raw inputs; reference velocities are central differences at 50 Hz, as MotionLib computes them:
     proprio          [H*93]      supermimic.proprio_history
     root_quat_hist   [H*8]       supermimic.root_quat_history: robot root quat (motion frame), reference root quat
@@ -15,8 +15,8 @@ the goal (motion.MotionLib.goal) and the keypoint-error block (mdp.MDP.kp_err) f
     root_quat_hist   [H*8]       supermimic.root_quat_history
     ref_kp           [(W+1)*6*7] supermimic.ref_bodies: world position + wxyz quaternion of pelvis, head, left wrist,
                                  right wrist, left ankle, right ankle (motion.sparse5_bodies) at frames f..f+W
-Run with PartyMimic's venv and src on PYTHONPATH:
-    PYTHONPATH=<partymimic>/src <partymimic>/.venv/bin/python export_deploy_onnx.py <ckpt.pt> <out.onnx>
+Run with MimicPortal's venv and src on PYTHONPATH:
+    PYTHONPATH=<mimic_portal>/src <mimic_portal>/.venv/bin/python export_deploy_onnx.py <ckpt.pt> <out.onnx>
 """
 import argparse
 import json
@@ -28,13 +28,13 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-import partymimic.networks as networks
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MDP, obs_dim, obs_err_dim
-from partymimic.motion import CONTROL_DT, MotionLib, load_npz
-from partymimic.networks import Policy, policy_kwargs
-from partymimic.robot import get_robot
-from partymimic.rotations import mat_to_6d, mat_to_quat, mm3, mv3, quat_to_mat, quat_to_rotvec, so3_log, yaw_mat
+import mimicportal.networks as networks
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MDP, obs_dim, obs_err_dim
+from mimicportal.motion import CONTROL_DT, MotionLib, load_npz
+from mimicportal.networks import Policy, policy_kwargs
+from mimicportal.robot import get_robot
+from mimicportal.rotations import mat_to_6d, mat_to_quat, mm3, mv3, quat_to_mat, quat_to_rotvec, so3_log, yaw_mat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_yaml import build_blink, build_blink_robot, build_sparse5  # noqa: E402
@@ -156,7 +156,7 @@ def load(ckpt: str) -> tuple[Policy, dict]:
     J = len(SPEC.joint_names)
     K = a["goal_frames"]
     interface = a.get("interface", "joint")
-    from partymimic.motion import SPARSE5_FRAME
+    from mimicportal.motion import SPARSE5_FRAME
 
     goal_dim = K * SPARSE5_FRAME if interface == "sparse5" else K * (15 + 2 * J)
     pi = Policy(obs_dim(J, interface, a.get("obs_err", "none")), goal_dim, J, hist=a["hist"], enc_hidden=widths("enc_hidden", "2048,1024,512,256"),
@@ -212,7 +212,7 @@ def window(motion: MotionLib, f: int, K: int):
     """Raw ref_joint_pos / ref_root of frame f, frames clamped to the clip like sim2real's slicing."""
     end = int(motion.clip_end[motion.clip_id[f]])
     idx = torch.clamp(torch.arange(f, f + K + 2), max=end)
-    from partymimic.rotations import mat_to_quat
+    from mimicportal.rotations import mat_to_quat
 
     root = torch.cat((motion.root_p[idx], mat_to_quat(motion.root_R[idx])), -1)
     return motion.q[idx].reshape(-1), root.reshape(-1)

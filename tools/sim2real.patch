@@ -194,7 +194,7 @@ index 0000000..910fa81
 +# RoboParty RP1 (rp1_28dof): UFO's capsule-collision mjlab MJCF (XML motors named after their joints), with RoboParty's
 +# current effort / velocity limits, armatures and standing pose (robolab RP1_24DOF_CFG at 45cdc13; the wrist yaw / pitch
 +# joints it lacks take its wrist's values and a zero default) and rp1_description's joint frictionloss 0.1 (8c12d13).
-+# RP1_MJCF: PartyMimic's data/rp1_28dof_mjlab/rp1_28dof.xml (tools/download_data.sh); scripts/eval.sh sets it.
++# RP1_MJCF: MimicPortal's data/rp1_28dof_mjlab/rp1_28dof.xml (tools/download_data.sh); scripts/eval.sh sets it.
 +RP1_MJCF_PATH = os.environ.get("RP1_MJCF", "")
 +
 +# (joint regex, effort limit, velocity limit, armature)
@@ -269,7 +269,7 @@ index 0000000..f50b20b
 --- /dev/null
 +++ b/sim2real/rl_policy/observations/supermimic.py
 @@ -0,0 +1,181 @@
-+"""Raw inputs of a PartyMimic / SuperMimic tracking ONNX (PartyMimic tools/export_deploy_onnx.py).
++"""Raw inputs of a MimicPortal / SuperMimic tracking ONNX (MimicPortal tools/export_deploy_onnx.py).
 +
 +The ONNX builds the goal geometry itself; these terms only hand over
 +    proprio            history of [joint pos - default, joint vel, root angular velocity (body), projected gravity,
@@ -440,7 +440,7 @@ index 0000000..f50b20b
 +
 +class ref_bodies(motion_obs, namespace="supermimic"):
 +    """Reference world position and wxyz quaternion of ``body_names`` (in the given order) per future step, step-major
-+    (PartyMimic --interface sparse5 keypoints)."""
++    (MimicPortal --interface sparse5 keypoints)."""
 +
 +    def __init__(self, **kwargs):
 +        kwargs.setdefault("body_order", "given")

@@ -9,7 +9,7 @@
                                          sim2real's datasets/motiondecode/<split>/ (qpos at 50 Hz, RP1 MJCF)
     hdxset <rp1 csv dir> <g1 set> <out>  RP1 copy of an any4hdmi G1 test set (the Extreme set of kungfu.py write)
     mirror <rp1 npz dir> <g1 npz dir>    writes the left-right mirror <name>_M of every RP1 clip whose G1 mirror is in
-                                         the G1 library (partymimic.mirror's convention: world y reflected, joints
+                                         the G1 library (mimicportal.mirror's convention: world y reflected, joints
                                          swapped left / right with RP1's mirror_sign), instead of retargeting it
 
 --md: sim2real's datasets/motiondecode (https://github.com/EGalahad/sim2real); --md-src: the G1 CSVs of MotionDecode
@@ -118,7 +118,7 @@ def npz(a) -> None:
 
 
 def mirror(a) -> None:
-    from partymimic.robot import get_robot
+    from mimicportal.robot import get_robot
 
     robot = get_robot("rp1")
     names = list(robot.joint_names)

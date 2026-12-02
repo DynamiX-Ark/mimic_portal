@@ -3,7 +3,7 @@
 The motion goes through the training preprocessing (resampled to 50 Hz, finite-difference velocities,
 goal features of the next K frames), so any motion file (*.csv) the robot's loader reads can be baked in.
 
-Inputs:  obs_history (1, H, O)  raw observations, oldest first, layout of partymimic.mdp.MDP.obs:
+Inputs:  obs_history (1, H, O)  raw observations, oldest first, layout of mimicportal.mdp.MDP.obs:
                                 q - q0, qd, root angular velocity (root frame), projected gravity,
                                 previous action, reference-relative root orientation (6D)
          time_step   (1, 1)     reference frame at 50 Hz from the start of the motion (float)
@@ -26,13 +26,13 @@ import onnx
 import torch
 from torch import nn
 
-import partymimic.networks as networks
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import obs_dim
-from partymimic.motion import CONTROL_DT, MotionLib
-from partymimic.networks import Policy, policy_kwargs
-from partymimic.robot import RobotSpec, get_robot
-from partymimic.rotations import mat_to_quat
+import mimicportal.networks as networks
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import obs_dim
+from mimicportal.motion import CONTROL_DT, MotionLib
+from mimicportal.networks import Policy, policy_kwargs
+from mimicportal.robot import RobotSpec, get_robot
+from mimicportal.rotations import mat_to_quat
 
 OUTPUTS = ["actions", "joint_pos", "joint_vel", "body_pos_w", "body_quat_w", "body_lin_vel_w", "body_ang_vel_w", "next_anchor_quat_w"]
 

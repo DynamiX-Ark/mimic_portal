@@ -1,10 +1,10 @@
 """Run an exported policy (tools/export_onnx.py) in the simulator the way a robot controller would.
 
-The observation is assembled from raw robot state and the ONNX outputs only (no partymimic.mdp
+The observation is assembled from raw robot state and the ONNX outputs only (no mimicportal.mdp
 code), which is the loop a deployment controller implements. A robot with a sensing chain
 (RobotSpec.sensing: IMU estimate, joint-velocity filter) takes the simulator's chain instead, which
 stands in for the robot's own estimator. The motion plays once from its first frame with no
-randomization or noise, as in partymimic.evaluate.
+randomization or noise, as in mimicportal.evaluate.
 
 Usage: python tools/play_onnx.py logs/<run>/dance1_subject2.onnx --robot g1 \
            --motion data/lafan1_g1/dance1_subject2.csv
@@ -16,12 +16,12 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
-from partymimic.dr import XiLayout
-from partymimic.env import TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MAX_STEP_REWARD, MDP
-from partymimic.motion import MotionLib
-from partymimic.robot import get_robot
+from mimicportal.dr import XiLayout
+from mimicportal.env import TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MAX_STEP_REWARD, MDP
+from mimicportal.motion import MotionLib
+from mimicportal.robot import get_robot
 
 
 def quat_to_mat(q: np.ndarray) -> np.ndarray:

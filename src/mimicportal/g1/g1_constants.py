@@ -14,7 +14,7 @@ import numpy as np
 from mjlab.actuator import BuiltinPositionActuatorCfg
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 
-from partymimic.robot import MotionArrays, RobotSpec
+from mimicportal.robot import MotionArrays, RobotSpec
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 DATA_DIR = os.path.join(REPO, "data")

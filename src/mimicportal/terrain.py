@@ -1,4 +1,4 @@
-"""--terrain: static box terrain of the reference clips (inferred and checked by partymimic.terrain_infer).
+"""--terrain: static box terrain of the reference clips (inferred and checked by mimicportal.terrain_infer).
 
 ``<motion_dir>/terrain.json`` maps a clip name to up to ``BOXES`` upright boxes [cx, cy, cz, hx, hy, hz, yaw] (world,
 ground z 0); clips without an entry have flat ground. The simulator places a clip's boxes (mocap bodies with per-world

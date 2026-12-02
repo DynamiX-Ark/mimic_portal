@@ -18,7 +18,7 @@ import re
 
 import torch
 
-from partymimic.alloc import Allocator
+from mimicportal.alloc import Allocator
 
 IDLE, PROBE, COMMIT, COOL, DONE = 0, 1, 2, 3, 4
 

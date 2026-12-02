@@ -129,7 +129,7 @@ def render_clip(m, robot: str, split: str, title: str, clip: dict, out: str, sec
             scn.geoms[i].rgba[:] = GHOST
         img = ren.render()
         err = 1000 * np.linalg.norm(rp[t] - mp[t], axis=-1).mean()
-        img = label(img, [(f"PartyMimic on {robot.upper()}  |  {title} ({note})", (20, 20, 20)),
+        img = label(img, [(f"MimicPortal on {robot.upper()}  |  {title} ({note})", (20, 20, 20)),
                           (f"{os.path.basename(str(tr['motion_path'])).replace('.npz', '')}", (60, 60, 60)),
                           ("robot (solid)   reference (blue ghost, global pose)", (40, 90, 170)),
                           (f"t = {t / FPS:5.2f} s   global body position gap {err:4.0f} mm", (60, 60, 60))], font)

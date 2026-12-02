@@ -1,4 +1,4 @@
-"""partymimic.evaluate's protocol on libraries too large for one world per clip: the clips are loaded in groups of
+"""mimicportal.evaluate's protocol on libraries too large for one world per clip: the clips are loaded in groups of
 --group files and, longest first, played in chunks of --worlds worlds (each once from its first frame, no randomization
 or noise; a clip fails if the training termination triggers). Writes {norm_return, n_clips, n_failed, fail_rate,
 failed: progress of each failed clip} to --out.
@@ -24,15 +24,15 @@ os.environ.setdefault("PM_LAZY_FK", "1")
 
 import torch
 
-import partymimic.networks as networks
-from partymimic.dr import XiLayout
-from partymimic.env import TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MAX_STEP_REWARD, MDP
-from partymimic.motion import MotionLib, load_npz
-from partymimic.networks import Policy, policy_kwargs
-from partymimic.robot import get_robot
-import partymimic.terrain as terrain
+import mimicportal.networks as networks
+from mimicportal.dr import XiLayout
+from mimicportal.env import TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MAX_STEP_REWARD, MDP
+from mimicportal.motion import MotionLib, load_npz
+from mimicportal.networks import Policy, policy_kwargs
+from mimicportal.robot import get_robot
+import mimicportal.terrain as terrain
 
 torch.backends.cuda.matmul.allow_tf32 = True
 dev = "cuda:0"

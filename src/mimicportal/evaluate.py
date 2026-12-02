@@ -4,7 +4,7 @@ Each motion plays once from its first frame with friction 1.0, no domain randomi
 observation or action noise. A motion fails if the rollout triggers the training termination.
 Normalized return is the undiscounted reward sum divided by its maximum attainable value.
 
-Run as a watcher: ``python -m partymimic.evaluate --run_dir logs/<run> --watch``.
+Run as a watcher: ``python -m mimicportal.evaluate --run_dir logs/<run> --watch``.
 
 Robustness: ``--dr_from <robot>`` evaluates under that robot's training randomization and sensing
 (``self`` for the evaluated robot's own), still one start per clip from its first frame;
@@ -21,7 +21,7 @@ import sys
 import time
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--robot", type=str, default="g1", help="robot package under partymimic/ (g1)")
+parser.add_argument("--robot", type=str, default="g1", help="robot package under mimicportal/ (g1)")
 parser.add_argument("--run_dir", type=str, required=True)
 parser.add_argument("--watch", action="store_true")
 parser.add_argument("--ckpt", type=str, default=None, help="evaluate one checkpoint")
@@ -42,15 +42,15 @@ import re
 import numpy as np
 import torch
 
-import partymimic.networks as networks
-from partymimic.dr import XiLayout
-from partymimic.env import TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MAX_STEP_REWARD, MDP
-from partymimic.motion import MotionLib
-from partymimic.networks import Policy, policy_kwargs
-from partymimic.robot import RobotSpec, get_robot
-import partymimic.terrain as terrain
+import mimicportal.networks as networks
+from mimicportal.dr import XiLayout
+from mimicportal.env import TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MAX_STEP_REWARD, MDP
+from mimicportal.motion import MotionLib
+from mimicportal.networks import Policy, policy_kwargs
+from mimicportal.robot import RobotSpec, get_robot
+import mimicportal.terrain as terrain
 
 
 def transfer_dr(target: RobotSpec, source: RobotSpec, parts: str = "all") -> RobotSpec:
@@ -124,7 +124,7 @@ def evaluate(env: TrackingSim, ck: dict, record: str | None = None) -> dict:
         a = pi(hist, motion.goal(env.f, K))
         alive = ~env.done_eval.clone()
         if record:
-            from partymimic.rotations import mat_to_quat
+            from mimicportal.rotations import mat_to_quat
 
             traj["root_p"].append(S[0].cpu()), traj["root_quat"].append(mat_to_quat(S[1]).cpu())
             traj["q"].append(S[4].cpu()), traj["f"].append(env.f.cpu()), traj["alive"].append(alive.cpu())

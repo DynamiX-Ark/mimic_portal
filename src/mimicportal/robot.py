@@ -1,6 +1,6 @@
 """Robot description shared by the motion library, FK, MDP and simulator.
 
-Each robot lives in its own package ``partymimic/<name>/`` whose ``<name>_constants.py`` defines
+Each robot lives in its own package ``mimicportal/<name>/`` whose ``<name>_constants.py`` defines
 ``SPEC``: the MJCF, joint/body names, actuators (an mjlab ``EntityCfg``) and the motion format.
 """
 
@@ -77,5 +77,5 @@ class RobotSpec:
 
 
 def get_robot(name: str) -> RobotSpec:
-    """Load ``partymimic.<name>.<name>_constants.SPEC``."""
-    return importlib.import_module(f"partymimic.{name}.{name}_constants").SPEC
+    """Load ``mimicportal.<name>.<name>_constants.SPEC``."""
+    return importlib.import_module(f"mimicportal.{name}.{name}_constants").SPEC

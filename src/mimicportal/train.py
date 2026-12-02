@@ -1,5 +1,5 @@
-"""PartyMimic training: collect -> fit the world model -> BPTT policy + critic update (SuperMimic, Algorithm A.1), with
-the defaults set to the PartyMimic recipe (README, "Recipe")."""
+"""MimicPortal training: collect -> fit the world model -> BPTT policy + critic update (SuperMimic, Algorithm A.1), with
+the defaults set to the MimicPortal recipe."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ON = argparse.BooleanOptionalAction
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--robot", type=str, default="g1mj", help="robot package under partymimic/ (g1mj, rp1, g1)")
+parser.add_argument("--robot", type=str, default="g1mj", help="robot package under mimicportal/ (g1mj, rp1, g1)")
 parser.add_argument("--motion_dir", type=str, default=None, help="defaults to the robot's motion directory")
 parser.add_argument("--log_dir", type=str, default=os.path.join(REPO, "logs", "run"))
 parser.add_argument("--seed", type=int, default=0)
@@ -204,9 +204,9 @@ parser.add_argument("--lr_decay_by", type=int, default=1400,
                     help="with --lr_decay_ret: start the decay at this iteration at the latest, also if the training return "
                          "has not reached --lr_decay_ret (0 = no deadline)")
 parser.add_argument("--terrain", action="store_true",
-                    help="static box terrain of the clips (<motion_dir>/terrain.json, partymimic.terrain): placed in the "
+                    help="static box terrain of the clips (<motion_dir>/terrain.json, mimicportal.terrain): placed in the "
                          "simulator, seen by the world model and critic as a height scan (not by the policy); built by "
-                         "partymimic.terrain_infer when missing, which also moves the clips failing its check out of the library")
+                         "mimicportal.terrain_infer when missing, which also moves the clips failing its check out of the library")
 parser.add_argument("--terrain_soft", type=float, default=0.0,
                     help="edge width (m) of the boxes in the height scan (sigmoid edges: gradients of the scan in x, y "
                          "and heading through the world model); 0: hard edges. Contacts and rewards use the hard boxes")
@@ -222,21 +222,21 @@ args.v_clip_raw = args.v_clip_raw and args.v_clip > 0  # --v_clip 0 turns both o
 import torch
 import torch.nn as nn
 
-from partymimic.buffer import ReplayBuffer
-from partymimic.dr import XiLayout
-from partymimic.env import PHYSICS_DT, TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MDP, RewardCfg, inv_dim, unflatten_state
-from partymimic.motion import CONTROL_DT, MotionLib
-import partymimic.networks as networks
-import partymimic.rotations as rotations
-from partymimic.networks import Critic, Policy, WorldModel, check_pruned, policy_kwargs
-from partymimic.mirror import Mirror
-from partymimic.objective import actor_objective
-from partymimic.mdp import flatten_state
-from partymimic.robot import get_robot
-from partymimic.sensing import ObsPipeline
-import partymimic.terrain as terrain
+from mimicportal.buffer import ReplayBuffer
+from mimicportal.dr import XiLayout
+from mimicportal.env import PHYSICS_DT, TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MDP, RewardCfg, inv_dim, unflatten_state
+from mimicportal.motion import CONTROL_DT, MotionLib
+import mimicportal.networks as networks
+import mimicportal.rotations as rotations
+from mimicportal.networks import Critic, Policy, WorldModel, check_pruned, policy_kwargs
+from mimicportal.mirror import Mirror
+from mimicportal.objective import actor_objective
+from mimicportal.mdp import flatten_state
+from mimicportal.robot import get_robot
+from mimicportal.sensing import ObsPipeline
+import mimicportal.terrain as terrain
 
 terrain.enabled = args.terrain
 terrain.SOFT = args.terrain_soft
@@ -270,7 +270,7 @@ if _dr:
 J = robot.num_joints
 kin = Kinematics(robot, dev)
 if args.terrain and not os.path.exists(os.path.join(args.motion_dir or robot.motion_dir, "terrain.json")):
-    from partymimic.terrain_infer import build as build_terrain
+    from mimicportal.terrain_infer import build as build_terrain
 
     print("terrain_infer:", json.dumps(build_terrain(args.motion_dir or robot.motion_dir, args.robot)), flush=True)
 motion = MotionLib.from_dir(args.motion_dir or robot.motion_dir, robot, kin, dev)
@@ -345,7 +345,7 @@ assert not args.lr_decay_by or args.lr_decay_ret > 0, "--lr_decay_by needs --lr_
 # the learning rate is a device tensor (filled every iteration) and Adam keeps its step on the GPU, so the captured
 # optimizer steps follow the schedule
 adam_kw = lambda d: {"fused": True, "capturable": True, "lr": torch.tensor(args.lr, device=d)}  # noqa: E731
-from partymimic.optim import FlatAdam, MuonAdam
+from mimicportal.optim import FlatAdam, MuonAdam
 
 if args.wm_opt == "muon":
     opt_wm = MuonAdam(wm, [wm.net], lr=args.lr, betas=(0.9, 0.999), fused=True, capturable=True, flat_adam=True,
@@ -969,8 +969,8 @@ if INIT_BINS is not None:  # --resume: the checkpoint's reset-sampler statistics
     env.bin_G.copy_(INIT_BINS["bin_G"]), env.bin_fail.copy_(INIT_BINS["bin_fail"]), env.bin_w_avg.copy_(INIT_BINS["bin_w_avg"])
 ALLOC = None
 if args.reset_alloc != "none" or args.start_alloc != "none":
-    from partymimic.mdp import MAX_STEP_REWARD
-    from partymimic.spot import Cover
+    from mimicportal.mdp import MAX_STEP_REWARD
+    from mimicportal.spot import Cover
 
     ALLOC = Cover(motion, dev, motion.names, prior=args.motion_prior, m=args.cover_m, cap=args.cover_cap,
                   maint=args.cover_maint, decay=args.cover_decay, win=args.cover_win, start=args.cover_start,

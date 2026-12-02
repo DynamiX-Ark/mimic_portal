@@ -145,7 +145,7 @@ class XiLayout:
 class DomainRandomizer:
     """Samples and applies the per-env simulator parameters of ``robot.dr`` and writes them into xi.
 
-    ``env`` is the :class:`partymimic.env.TrackingSim` (it carries ``scene``, ``sim``, ``num_envs`` and
+    ``env`` is the :class:`mimicportal.env.TrackingSim` (it carries ``scene``, ``sim``, ``num_envs`` and
     ``device``, which mjlab's ``dr`` functions use).
     """
 

@@ -6,6 +6,6 @@ from dataclasses import replace
 
 from mjlab.asset_zoo.robots.unitree_g1.g1_constants import G1_XML, get_g1_robot_cfg
 
-from partymimic.g1.g1_constants import SPEC as G1_SPEC
+from mimicportal.g1.g1_constants import SPEC as G1_SPEC
 
 SPEC = replace(G1_SPEC, name="g1mj", mjcf_path=str(G1_XML), robot_cfg=get_g1_robot_cfg)

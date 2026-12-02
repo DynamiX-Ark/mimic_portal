@@ -1,9 +1,9 @@
 """Motion-tracking simulator on mjlab (MuJoCo-Warp).
 
 The environment is a thin batched wrapper: it applies the joint setpoint, steps MuJoCo-Warp, labels
-the transition with the analytic reward/termination of :mod:`partymimic.mdp`, and resets episodes to
+the transition with the analytic reward/termination of :mod:`mimicportal.mdp`, and resets episodes to
 reference-motion states drawn by return-based bin sampling (SuperMimic paper Appendix D.1). Domain randomization
-(:mod:`partymimic.dr`) and the policy's sensing (:mod:`partymimic.sensing`) follow ``RobotSpec``.
+(:mod:`mimicportal.dr`) and the policy's sensing (:mod:`mimicportal.sensing`) follow ``RobotSpec``.
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ class TrackingSim:
         self.default_q = self.robot.data.default_joint_pos[0].clone()
         self.alpha = torch.tensor(robot.action_scale_list(), device=dev)
 
-        # ---- sim context xi (layout in partymimic.dr; paper setup: friction, joint offsets, com offset) ----
+        # ---- sim context xi (layout in mimicportal.dr; paper setup: friction, joint offsets, com offset) ----
         self.layout = XiLayout(robot, dev)
         assert self.layout.dim == mdp.xi_dim, (self.layout.dim, mdp.xi_dim)
         self.xi = torch.zeros(self.N, self.layout.dim, device=dev)

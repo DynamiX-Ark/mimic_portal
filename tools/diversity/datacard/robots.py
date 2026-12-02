@@ -1,5 +1,5 @@
 """Robot specs of the kinematic features. MJCF: G1 from unitree_mujoco (the model the published numbers used; its key
-bodies sit up to 7 mm from those of the rev-1.0 G1 of mjlab), RP1 from PartyMimic's data/rp1_28dof_mjlab
+bodies sit up to 7 mm from those of the rev-1.0 G1 of mjlab), RP1 from MimicPortal's data/rp1_28dof_mjlab
 (tools/download_data.sh); override with ``DATACARD_MJCF_<NAME>`` (e.g. ``DATACARD_MJCF_G1_29DOF``).
 """
 

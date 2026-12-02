@@ -1,7 +1,7 @@
 """Videos of a --terrain policy on its clips, in the look of tools/sim2sim_video.py: the robot (opaque), the reference
 (translucent ghost) at their global poses and the clip's inferred boxes (terrain.json). Trajectories come from
-``partymimic.evaluate --record`` on the training simulator:
-    PYTHONPATH=src uv run python -m partymimic.evaluate --robot g1mj --run_dir <run> --ckpt <ckpt> \
+``mimicportal.evaluate --record`` on the training simulator:
+    PYTHONPATH=src uv run python -m mimicportal.evaluate --robot g1mj --run_dir <run> --ckpt <ckpt> \
         --motion_dir <dir with the clips and their terrain.json> --record traj.npz
     MUJOCO_GL=egl PYTHONPATH=src uv run python tools/terrain_video.py traj.npz <dir>/terrain.json g1mj <out dir> \
         --clips chair:Chair:<clip> box:"50 cm box":<clip> ladder:Ladder:<clip>:90 ... [--seconds 12] [--xml <MJCF of the page videos>]
@@ -38,7 +38,7 @@ def main() -> None:
     ap.add_argument("--xml", default=None, help="MJCF to draw (same joint order; default: the robot package's)")
     a = ap.parse_args()
     if a.xml is None:
-        from partymimic.robot import get_robot
+        from mimicportal.robot import get_robot
 
         a.xml = get_robot(a.robot).mjcf_path
     name = (a.name or a.robot).upper()
@@ -103,7 +103,7 @@ def main() -> None:
             mujoco.mjv_addGeoms(m, d_ref, opt, mujoco.MjvPerturb(), mujoco.mjtCatBit.mjCAT_DYNAMIC, scn)
             for i in range(n0, scn.ngeom):
                 scn.geoms[i].rgba[:] = GHOST
-            img = label(ren.render(), [(f"PartyMimic on {name}  |  Terrain: {title} (training clip, --terrain)", (20, 20, 20)),
+            img = label(ren.render(), [(f"MimicPortal on {name}  |  Terrain: {title} (training clip, --terrain)", (20, 20, 20)),
                                        (clip, (60, 60, 60)),
                                        ("robot (solid)   reference (blue ghost, global pose)   boxes inferred from the clip",
                                         (40, 90, 170)),

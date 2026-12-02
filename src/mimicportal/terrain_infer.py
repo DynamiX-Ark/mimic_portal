@@ -19,11 +19,11 @@ a body geom (ladders: the hands hold the rungs; other limbs for at most 0.3 s) a
 with the lowest point off the floor rests on a box top. Clips that fail (also those with no inferred box and an
 unsupported stretch: hanging, climbing something not modeled) are moved out of the library, so they are not trained.
 
-``build(motion_dir, robot)`` writes ``<motion_dir>/terrain.json`` (clip -> boxes, partymimic.terrain's layout),
+``build(motion_dir, robot)`` writes ``<motion_dir>/terrain.json`` (clip -> boxes, mimicportal.terrain's layout),
 ``<motion_dir>/terrain_report.json`` (every clip with an inferred support or a failed check: kinds, ok, boxes) and
 moves the failed clips to ``<motion_dir>_dropped/``. train.py --terrain runs it when terrain.json is missing.
 
-    python -m partymimic.terrain_infer --robot g1mj --motion_dir <npz clips> [--workers 24] [--dry_run]
+    python -m mimicportal.terrain_infer --robot g1mj --motion_dir <npz clips> [--workers 24] [--dry_run]
 """
 
 import argparse

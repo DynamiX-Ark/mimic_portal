@@ -5,7 +5,7 @@ BONES-SEED G1 csv (120 Hz) or the LAFAN1 G1 retarget csv of tools/download_data.
 
   python prep_motions.py --src <dir with *.npz> --out <dir> [--fps-in 30] [--fps 50]
   python prep_motions.py --format bones --src <extracted g1/csv> --out <dir> [--list <paths>] [--workers 16] [--lean]
---lean writes only fps, joint_pos and the pelvis pose (body 0 of body_pos_w / body_quat_w): all partymimic.motion
+--lean writes only fps, joint_pos and the pelvis pose (body 0 of body_pos_w / body_quat_w): all mimicportal.motion
 reads, 1/12 of the size (the full BONES-SEED library).
   python prep_motions.py --format lafan --src data/lafan1_g1 --out <dir>
 """

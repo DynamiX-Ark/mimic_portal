@@ -6,7 +6,7 @@ fill the clusters evenly. BONES-SEED: https://huggingface.co/datasets/bones-stud
   python bones_subset.py md     <md_feat.npz> --md <sim2real>/datasets/motiondecode              held-out clips
   python bones_subset.py cover  <feat.npz> <md_feat.npz> <list.txt>...  coverage of the pool / held-out by each list
 
-Pool = the non-mirror clips (the mirror of a clip adds no new motion; PartyMimic mirrors in the world model), minus
+Pool = the non-mirror clips (the mirror of a clip adds no new motion; MimicPortal mirrors in the world model), minus
 the clips with the lowest body > 3 cm below the floor or a joint speed > 25 rad/s, at 50 Hz.
 Window feature (10 Hz, 1 s, stride 0.5 s): 29 joint angles, root height, gravity in the root frame, root velocity in
 the heading frame, yaw rate, so lying, kneeling and standing with the same joint angles are apart.

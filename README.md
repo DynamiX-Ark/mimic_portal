@@ -4,7 +4,7 @@
   <a href="https://dynamix-loop.github.io/mimic_portal/"><img src="https://img.shields.io/badge/Project_Page-dynamix--loop.github.io%2Fmimic__portal-0039c8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="MimicPortal Project Page"></a>
 </p>
 
-**MimicPortal** is DynamiX-Loop's humanoid whole-body motion tracking controller codebase, built on top of **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License) and informed by our systematic study of **137 models** and **126 paired ablations** on the 29-DoF **Dobot Lumo** humanoid.
+**MimicPortal** is DynamiX-Loop's humanoid whole-body motion tracking controller codebase, built on the differentiable world model and BPTT framework introduced by **[SuperMimic](https://github.com/HybridRobotics/supermimic)** (Apache-2.0) via **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License), and informed by our systematic study of **137 models** and **126 paired ablations** on the 29-DoF **Dobot Lumo** humanoid.
 
 - **Project page (interactive study report):** [dynamix-loop.github.io/mimic_portal](https://dynamix-loop.github.io/mimic_portal/)
 - **Large-scale curated dataset:** 92.12 h (11,193 clips) stratified training subset and 110 held-out test clips drawn from 154,277 raw clips across 5 motion sources.
@@ -81,11 +81,11 @@ uv sync                    # mjlab, MuJoCo Warp, torch 2.9.0 (CUDA 12.8)
 tools/download_data.sh     # G1 description + 40 LAFAN1 G1 clips, RP1 meshes + MJCF
 ```
 
-Train, evaluate, or export to ONNX using the underlying `partymimic` package:
+Train, evaluate, or export to ONNX using the `mimicportal` package:
 
 ```bash
 bash scripts/train.sh logs/g1_s0 --robot g1mj --motion_dir data/motions/g1_mix --seed 0
-uv run python -m partymimic.train -h
+uv run python -m mimicportal.train -h
 SIM2REAL=<patched sim2real checkout> bash scripts/eval.sh checkpoints/g1_mlp.pt eval/g1_mlp g1
 mkdir -p deploy && uv run python tools/export_deploy_onnx.py checkpoints/g1_mlp.pt deploy/g1_mlp.onnx
 ```
@@ -102,9 +102,17 @@ See [`UPSTREAM.md`](UPSTREAM.md) for syncing with the local `partymimic` remote.
 
 ## Citation
 
-If you build on the upstream PartyMimic codebase or recipe, please also cite PartyMimic and the methods/datasets you rely on:
+If you build on this codebase or recipe, please cite **[SuperMimic](https://github.com/HybridRobotics/supermimic)** (the original work introducing the differentiable world model and BPTT framework), **[PartyMimic](https://github.com/Roboparty/PartyMimic)**, and the methods/datasets you rely on:
 
 ```bibtex
+@inproceedings{liao2026supermimic,
+  title     = {{SuperMimic}: Scaling Humanoid Whole-Body Control with One Differentiable World Model},
+  author    = {Liao, Qiayuan and Shao, Yiyang and Long, Junfeng and Zakka, Kevin and Horowitz, Roberto and Abbeel, Pieter and Sreenath, Koushil},
+  booktitle = {Conference on Robot Learning (CoRL)},
+  year      = {2026},
+  url       = {https://arxiv.org/abs/2610.28480}
+}
+
 @software{partymimic2026,
   title        = {PartyMimic: general humanoid motion tracking in minutes on one GPU},
   author       = {jaggerShen and PartyMimic contributors},
@@ -116,11 +124,10 @@ If you build on the upstream PartyMimic codebase or recipe, please also cite Par
 
 ## Attribution and License
 
-MimicPortal is built directly on **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License) and informed by **[SuperMimic](https://github.com/HybridRobotics/supermimic)**.
-PartyMimic is derived from [BlinkMimic](https://github.com/fuyichen0725/blinkmimic), which builds on
+The differentiable world model and BPTT training framework originate from **[SuperMimic](https://github.com/HybridRobotics/supermimic)** (Liao et al., *SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model*, arXiv:2610.28480, Apache-2.0 License). MimicPortal is built directly on **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License), which is derived from [BlinkMimic](https://github.com/fuyichen0725/blinkmimic), building on
 [supermimic_vibed](https://github.com/zita-ch/supermimic_vibed) and
-[InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack). All three are MIT-licensed; their notices are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack). All three MIT-licensed ancestors and the SuperMimic Apache-2.0 notice are included in
+[LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Methods: SuperMimic (Liao et al., arXiv:2610.28480, 2026), SHAC (Xu et al., 2022), BeyondMimic (Liao et al., 2025)
 and Muon (Jordan et al., 2024).
 Simulation: [mjlab](https://github.com/mujocolab/mjlab) and [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp).
@@ -128,4 +135,4 @@ Retargeting: [human-humanoid-tools](https://github.com/Roboparty/human-humanoid-
 Robots: Unitree G1 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), BSD-3-Clause) and RoboParty RP1
 ([rp1_description](https://github.com/Roboparty/rp1_description)).
 
-Code: MIT ([LICENSE](LICENSE)). Checkpoints, videos, and built motion libraries derived from third-party motion datasets follow their respective dataset licenses (LAFAN1: CC BY-NC-ND 4.0; BONES-SEED: its own license; KungfuAthlete and XtremeMotion: Apache-2.0; MotionDecode: non-commercial terms) and are not covered by the MIT License. The kneeling and crawling clips in [`assets/motions/kneel_crawl`](assets/motions/kneel_crawl) are from PartyMimic under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Code: MIT ([LICENSE](LICENSE)), with Apache-2.0 notices for SuperMimic included in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Checkpoints, videos, and built motion libraries derived from third-party motion datasets follow their respective dataset licenses (LAFAN1: CC BY-NC-ND 4.0; BONES-SEED: its own license; KungfuAthlete and XtremeMotion: Apache-2.0; MotionDecode: non-commercial terms) and are not covered by the MIT License. The kneeling and crawling clips in [`assets/motions/kneel_crawl`](assets/motions/kneel_crawl) are from PartyMimic under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

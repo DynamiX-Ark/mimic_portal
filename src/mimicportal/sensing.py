@@ -1,6 +1,6 @@
 """Policy observation as the robot's sensors and state estimator produce it.
 
-Observation layout (same as :meth:`partymimic.mdp.MDP.obs`): q - q0 - offset, qd, angular velocity,
+Observation layout (same as :meth:`mimicportal.mdp.MDP.obs`): q - q0 - offset, qd, angular velocity,
 projected gravity, previous action, reference-relative root orientation (6D). The default
 :class:`SensingCfg` is the paper's: true state plus uniform noise (Table A.1). A robot can add its
 signal chain, as on a real robot's state estimator:

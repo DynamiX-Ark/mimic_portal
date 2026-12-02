@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from partymimic.motion import load_npz  # noqa: E402
-from partymimic.robot import get_robot  # noqa: E402
+from mimicportal.motion import load_npz  # noqa: E402
+from mimicportal.robot import get_robot  # noqa: E402
 
 G = 9.81
 # bodies that can bear weight and the height of their frame origin below which they count as on the ground

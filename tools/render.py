@@ -1,4 +1,4 @@
-"""Render recorded evaluation trajectories (python -m partymimic.evaluate --record) with MuJoCo (EGL).
+"""Render recorded evaluation trajectories (python -m mimicportal.evaluate --record) with MuJoCo (EGL).
 
 The simulated robot is drawn solid; the reference motion is a translucent ghost.
 Usage: MUJOCO_GL=egl python tools/render.py traj.npz out.mp4 --robot g1 --clips dance1_subject1 jumps1_subject1 --seconds 12
@@ -14,7 +14,7 @@ import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from partymimic.robot import RobotSpec, get_robot
+from mimicportal.robot import RobotSpec, get_robot
 
 
 def two_robot_xml(robot: RobotSpec, clean: bool = False, ghost_alpha: float = 0.25, white: bool = False) -> str:

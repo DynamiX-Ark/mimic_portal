@@ -27,14 +27,14 @@ args = parser.parse_args()
 
 import torch
 
-import partymimic.networks as networks
-from partymimic.dr import XiLayout
-from partymimic.env import TrackingSim, make_sim
-from partymimic.kinematics import Kinematics
-from partymimic.mdp import MAX_STEP_REWARD, MDP
-from partymimic.motion import MotionLib
-from partymimic.networks import Policy, policy_kwargs
-from partymimic.robot import get_robot
+import mimicportal.networks as networks
+from mimicportal.dr import XiLayout
+from mimicportal.env import TrackingSim, make_sim
+from mimicportal.kinematics import Kinematics
+from mimicportal.mdp import MAX_STEP_REWARD, MDP
+from mimicportal.motion import MotionLib
+from mimicportal.networks import Policy, policy_kwargs
+from mimicportal.robot import get_robot
 
 CONTACT_Z = 0.045  # ankle-roll link origin height below which a foot counts as in contact (flat foot: ~0.035 m)
 FLAT_Z = 0.033

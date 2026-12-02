@@ -3,13 +3,13 @@ requires = ["uv_build>=0.8.19,<0.10.0"]
 build-backend = "uv_build"
 
 [project]
-name = "partymimic"
+name = "mimicportal"
 version = "1.0.0"
-description = "PartyMimic: one whole-body humanoid tracking policy for a 41 h motion library in 26 minutes on one GPU, with a differentiable world model."
+description = "MimicPortal: humanoid whole-body motion tracking controller with a differentiable world model."
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 readme = "README.md"
-authors = [{ name = "PartyMimic authors" }]
+authors = [{ name = "DynamiX-Loop" }]
 requires-python = ">=3.10,<3.14"
 dependencies = [
   "mjlab>=1.6.0",
