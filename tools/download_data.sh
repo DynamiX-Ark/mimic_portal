@@ -1,7 +1,8 @@
 #!/bin/bash
 # Download the G1-retargeted LAFAN1 motions and the G1 description, then build the MJCF asset; set up RP1 from
-# RoboParty's rp1_description (meshes) and assets/rp1_28dof_mjlab (capsule-collision MJCF).
-# LAFAN1 (Ubisoft La Forge) is CC BY-NC-ND 4.0; the Unitree G1 description is BSD-3-Clause.
+# RoboParty's rp1_description (meshes) and assets/rp1_28dof_mjlab (capsule-collision MJCF); set up Lumo from
+# DynamiX-Loop's menagerie_lite (lumo_mjlab.xml, urdf/lumo.urdf, and meshes).
+# LAFAN1 (Ubisoft La Forge) is CC BY-NC-ND 4.0; Unitree G1 is BSD-3-Clause; Dobot Lumo is Apache-2.0.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HF=https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset
@@ -34,3 +35,28 @@ UM=1a37b051a10be723405b7ed6dc839361af036d88  # github.com/unitreerobotics/unitre
 mkdir -p data/unitree_mujoco_g1
 fetch "https://codeload.github.com/unitreerobotics/unitree_mujoco/tar.gz/$UM" |
   tar -xz -C data/unitree_mujoco_g1 --strip-components=3 "unitree_mujoco-$UM/unitree_robots/g1"
+
+LUMO=1ff25063c6f93ffcd81953c996efe35b4dc70df4  # github.com/Dynamicx-Loop/menagerie_lite
+rm -rf data/lumo_29dof_mjlab/assets data/lumo_29dof_mjlab/meshes
+mkdir -p data/lumo_29dof_mjlab/urdf data/lumo_29dof_mjlab/meshes
+LUMO_LOCAL=${DXL_MENAGERIE_LITE:+${DXL_MENAGERIE_LITE}/lumo}
+if [ -n "$LUMO_LOCAL" ] && [ -f "$LUMO_LOCAL/lumo_mjlab.xml" ] && [ -f "$LUMO_LOCAL/urdf/lumo.urdf" ] && [ -d "$LUMO_LOCAL/meshes" ]; then
+  cp "$LUMO_LOCAL/lumo_mjlab.xml" data/lumo_29dof_mjlab/
+  cp "$LUMO_LOCAL/urdf/lumo.urdf" data/lumo_29dof_mjlab/urdf/
+  mapfile -t LUMO_MESHES < <(python3 -c "import xml.etree.ElementTree as ET; print('\n'.join(m.attrib['file'] for m in ET.parse('data/lumo_29dof_mjlab/lumo_mjlab.xml').findall('./asset/mesh')))")
+  for f in "${LUMO_MESHES[@]}"; do cp "$LUMO_LOCAL/meshes/$f" "data/lumo_29dof_mjlab/meshes/$f"; done
+else
+  tmp_lumo=$(mktemp -d)
+  fetch "https://codeload.github.com/Dynamicx-Loop/menagerie_lite/tar.gz/$LUMO" |
+    tar -xz -C "$tmp_lumo" --strip-components=2 \
+      "menagerie_lite-$LUMO/lumo/lumo_mjlab.xml" "menagerie_lite-$LUMO/lumo/urdf/lumo.urdf" "menagerie_lite-$LUMO/lumo/meshes"
+  cp "$tmp_lumo/lumo_mjlab.xml" data/lumo_29dof_mjlab/
+  cp "$tmp_lumo/urdf/lumo.urdf" data/lumo_29dof_mjlab/urdf/
+  mapfile -t LUMO_MESHES < <(python3 -c "import xml.etree.ElementTree as ET; print('\n'.join(m.attrib['file'] for m in ET.parse('data/lumo_29dof_mjlab/lumo_mjlab.xml').findall('./asset/mesh')))")
+  for f in "${LUMO_MESHES[@]}"; do cp "$tmp_lumo/meshes/$f" "data/lumo_29dof_mjlab/meshes/$f"; done
+  rm -rf "$tmp_lumo"
+fi
+for f in "${LUMO_MESHES[@]}"; do
+  [ -f "data/lumo_29dof_mjlab/meshes/$f" ] || { echo "missing Lumo mesh: $f" >&2; exit 1; }
+done
+echo "Lumo: ${#LUMO_MESHES[@]} meshes"

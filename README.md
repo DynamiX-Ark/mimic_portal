@@ -78,14 +78,14 @@ Linux x86_64, an NVIDIA GPU with a CUDA 12.8 driver, and [uv](https://docs.astra
 ```bash
 git clone https://github.com/DynamiX-Loop/mimic_portal.git && cd mimic_portal
 uv sync                    # mjlab, MuJoCo Warp, torch 2.9.0 (CUDA 12.8)
-tools/download_data.sh     # G1 description + 40 LAFAN1 G1 clips, RP1 meshes + MJCF
+tools/download_data.sh     # G1 description + 40 LAFAN1 G1 clips, RP1 meshes + MJCF, Lumo meshes + MJCF
 ```
 
 Train, evaluate, or export to ONNX using the `mimicportal` package:
 
 ```bash
 bash scripts/train.sh logs/g1_s0 --robot g1mj --motion_dir data/motions/g1_mix --seed 0
-uv run python -m mimicportal.train -h
+uv run python -m mimicportal.train -h   # supports --robot g1mj, rp1, g1, lumo
 SIM2REAL=<patched sim2real checkout> bash scripts/eval.sh checkpoints/g1_mlp.pt eval/g1_mlp g1
 mkdir -p deploy && uv run python tools/export_deploy_onnx.py checkpoints/g1_mlp.pt deploy/g1_mlp.onnx
 ```
@@ -132,7 +132,8 @@ Methods: SuperMimic (Liao et al., arXiv:2610.28480, 2026), SHAC (Xu et al., 2022
 and Muon (Jordan et al., 2024).
 Simulation: [mjlab](https://github.com/mujocolab/mjlab) and [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp).
 Retargeting: [human-humanoid-tools](https://github.com/Roboparty/human-humanoid-tools) (Apache-2.0).
-Robots: Unitree G1 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), BSD-3-Clause) and RoboParty RP1
-([rp1_description](https://github.com/Roboparty/rp1_description)).
+Robots: Unitree G1 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), BSD-3-Clause), RoboParty RP1
+([rp1_description](https://github.com/Roboparty/rp1_description)), and Dobot Lumo
+([menagerie_lite](https://github.com/Dynamicx-Loop/menagerie_lite), Apache-2.0).
 
 Code: MIT ([LICENSE](LICENSE)), with Apache-2.0 notices for SuperMimic included in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Checkpoints, videos, and built motion libraries derived from third-party motion datasets follow their respective dataset licenses (LAFAN1: CC BY-NC-ND 4.0; BONES-SEED: its own license; KungfuAthlete and XtremeMotion: Apache-2.0; MotionDecode: non-commercial terms) and are not covered by the MIT License. The kneeling and crawling clips in [`assets/motions/kneel_crawl`](assets/motions/kneel_crawl) are from PartyMimic under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

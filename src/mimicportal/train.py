@@ -16,7 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ON = argparse.BooleanOptionalAction
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--robot", type=str, default="g1mj", help="robot package under mimicportal/ (g1mj, rp1, g1)")
+parser.add_argument("--robot", type=str, default="g1mj", help="robot package under mimicportal/ (g1mj, rp1, g1, lumo)")
 parser.add_argument("--motion_dir", type=str, default=None, help="defaults to the robot's motion directory")
 parser.add_argument("--log_dir", type=str, default=os.path.join(REPO, "logs", "run"))
 parser.add_argument("--seed", type=int, default=0)
@@ -260,7 +260,7 @@ if args.dr_kp:
     _groups = len(robot.robot_cfg().articulation.actuators)  # mjlab actuator groups; gains drawn per joint within each
     _dr["pd_gain_scale"] = ((tuple(range(_groups)), _rng(args.dr_kp), _rng(args.dr_kd or args.dr_kp)),)
 if args.dr_solref:
-    _dr.update(solref_geoms=".*_collision", solref_timeconst=_rng(args.dr_solref), solref_dampratio=_rng(args.dr_dampratio))
+    _dr.update(solref_geoms="*", solref_timeconst=_rng(args.dr_solref), solref_dampratio=_rng(args.dr_dampratio))
 if args.dr_armature:
     _dr["armature_range"] = _rng(args.dr_armature)
 if args.dr_damping:

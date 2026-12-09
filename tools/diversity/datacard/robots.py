@@ -66,11 +66,29 @@ ROBOTS: dict[str, RobotSpec] = {
         ),
         feet=("left_ankle_roll_link", "right_ankle_roll_link"),
     ),
+    "lumo_29dof": RobotSpec(
+        name="lumo_29dof",
+        default_mjcf=str(DATA / "lumo_29dof_mjlab/lumo_mjlab.xml"),
+        hint="tools/download_data.sh",
+        num_joints=29,
+        root_body="pelvis",
+        key_bodies=(
+            "left_ankle_roll_link", "right_ankle_roll_link",
+            "left_wrist_yaw_link", "right_wrist_yaw_link",
+            "left_knee_link", "right_knee_link",
+            "left_elbow_link", "right_elbow_link",
+        ),
+        feet=("left_ankle_roll_link", "right_ankle_roll_link"),
+    ),
 }
+
+_QPOS_DIM_DEFAULT = {35: "rp1_28dof", 36: "g1_29dof"}
 
 
 def get_robot(name_or_qpos_dim: str | int) -> RobotSpec:
     if isinstance(name_or_qpos_dim, int):
+        if name_or_qpos_dim in _QPOS_DIM_DEFAULT:
+            return ROBOTS[_QPOS_DIM_DEFAULT[name_or_qpos_dim]]
         matches = [r for r in ROBOTS.values() if r.qpos_dim == name_or_qpos_dim]
         if len(matches) != 1:
             raise KeyError(f"no unique robot with qpos_dim={name_or_qpos_dim}")

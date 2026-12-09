@@ -37,6 +37,7 @@ SUPPORT = {
             "waist_yaw_link": 0.20},
 }  # fmt: skip
 SUPPORT["g1mj"] = SUPPORT["g1"]
+SUPPORT["lumo"] = SUPPORT["g1"]
 
 
 def seg_dist(p, a, b):

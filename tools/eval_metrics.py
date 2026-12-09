@@ -25,6 +25,8 @@ parser.add_argument("--robot", type=str, default="g1")
 parser.add_argument("--out", type=str, default="results/metrics")
 args = parser.parse_args()
 
+import mujoco
+import numpy as np
 import torch
 
 import mimicportal.networks as networks
@@ -36,12 +38,38 @@ from mimicportal.motion import MotionLib
 from mimicportal.networks import Policy, policy_kwargs
 from mimicportal.robot import get_robot
 
-CONTACT_Z = 0.045  # ankle-roll link origin height below which a foot counts as in contact (flat foot: ~0.035 m)
-FLAT_Z = 0.033
+def _foot_heights(mjcf_path: str) -> tuple[float, float]:
+    """Compute (FLAT_Z, CONTACT_Z) for left_ankle_roll_link from the MJCF collision geometry at zero pose."""
+    m = mujoco.MjModel.from_xml_path(mjcf_path)
+    d = mujoco.MjData(m)
+    d.qpos[:7] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    mujoco.mj_kinematics(m, d)
+    foot_id = m.body("left_ankle_roll_link").id
+    zs = []
+    for g in range(m.ngeom):
+        if m.geom_bodyid[g] != foot_id or not (m.geom_contype[g] or m.geom_conaffinity[g]):
+            continue
+        p, R, s, t = d.geom_xpos[g], d.geom_xmat[g].reshape(3, 3), m.geom_size[g], m.geom_type[g]
+        if t == mujoco.mjtGeom.mjGEOM_SPHERE:
+            zs.append(p[2] - s[0])
+        elif t == mujoco.mjtGeom.mjGEOM_CAPSULE:
+            zs.append(p[2] - s[0] - abs(R[2, 2]) * s[1])
+        elif t == mujoco.mjtGeom.mjGEOM_BOX:
+            zs.append(p[2] - np.abs(R[2]) @ s[:3])
+        elif t == mujoco.mjtGeom.mjGEOM_CYLINDER:
+            zs.append(p[2] - abs(R[2, 2]) * s[1] - np.hypot(R[2, 0], R[2, 1]) * s[0])
+        elif t == mujoco.mjtGeom.mjGEOM_MESH:
+            i = m.geom_dataid[g]
+            v = m.mesh_vert[m.mesh_vertadr[i] : m.mesh_vertadr[i] + m.mesh_vertnum[i]]
+            zs.append((v @ R.T)[:, 2].min() + p[2])
+    ankle_h = float(d.xpos[foot_id, 2]) - float(min(zs))
+    return ankle_h - 0.002, ankle_h + 0.010
+
 
 torch.backends.cuda.matmul.allow_tf32 = True
 dev = "cuda:0"
 robot = get_robot(args.robot)
+FLAT_Z, CONTACT_Z = _foot_heights(robot.mjcf_path)
 kin = Kinematics(robot, dev)
 motion = MotionLib.from_dir(robot.motion_dir, robot, kin, dev)
 _args_json = os.path.join(os.path.dirname(args.ckpts[0]), "args.json")  # one interface for all checkpoints (load_policy)

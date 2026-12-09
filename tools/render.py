@@ -25,8 +25,14 @@ def two_robot_xml(robot: RobotSpec, clean: bool = False, ghost_alpha: float = 0.
     ghost = re.sub(r' name="([^"]+)"', r' name="ref_\1"', body)
     ghost_rgb = "0.12 0.47 0.98" if white else "0.35 0.65 1.0"
     ghost = re.sub(r'rgba="[^"]*"', f'rgba="{ghost_rgb} {ghost_alpha}"', ghost)
-    ghost = re.sub(r' (contype|conaffinity|group)="[^"]*"', "", ghost)
-    ghost = ghost.replace("<geom ", '<geom contype="0" conaffinity="0" group="1" ')
+    def _ghost_geom(m: re.Match) -> str:
+        tag = m.group(0)
+        is_coll = bool(re.search(r'(?:group="3"|class="(?:collision|foot_capsule)")', tag))
+        tag = re.sub(r'\s+(?:contype|conaffinity|group)="[^"]*"', "", tag)
+        grp = "3" if is_coll else "1"
+        return tag.replace("<geom", f'<geom contype="0" conaffinity="0" group="{grp}"', 1)
+
+    ghost = re.sub(r"<geom\b[^>]*>", _ghost_geom, ghost, flags=re.S)
     scene = """
     <light pos="0 0 6" dir="0 0 -1" directional="true" diffuse="0.8 0.8 0.8"/>
     <geom name="floor" type="plane" size="0 0 0.05" material="grid" contype="0" conaffinity="0"/>

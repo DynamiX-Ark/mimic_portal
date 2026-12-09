@@ -163,11 +163,14 @@ class DomainRandomizer:
         mj = sim.mj_model  # ground: geoms of bodies welded to the world (mjlab's floor is the static body "terrain")
         self.ground_geoms = torch.nonzero(torch.as_tensor(mj.body_weldid[mj.geom_bodyid] == 0, device=dev)).flatten()
         if c.solref_geoms is not None:
-            sel = [i for i, n in enumerate(geom_names) if re.fullmatch(c.solref_geoms, n)]
-            if not sel:  # unnamed collision geoms (g1: the URDF-converted MJCF): every colliding geom of the robot
-                g = ent.indexing.geom_ids.cpu().numpy()
+            g = ent.indexing.geom_ids.cpu().numpy()
+            if c.solref_geoms == "*":
                 sel = [i for i, j in enumerate(g) if mj.geom_contype[j] or mj.geom_conaffinity[j]]
-                print(f"solref DR: no robot geom matches {c.solref_geoms!r}; using its {len(sel)} colliding geoms", flush=True)
+            else:
+                sel = [i for i, n in enumerate(geom_names) if re.fullmatch(c.solref_geoms, n)]
+                if not sel:  # unnamed collision geoms (g1: the URDF-converted MJCF): every colliding geom of the robot
+                    sel = [i for i, j in enumerate(g) if mj.geom_contype[j] or mj.geom_conaffinity[j]]
+                    print(f"solref DR: no robot geom matches {c.solref_geoms!r}; using its {len(sel)} colliding geoms", flush=True)
             self.solref_geoms = ent.indexing.geom_ids[sel]
         self.dof_ids = ent.indexing.joint_v_adr
         assert list(ent.joint_names) == list(robot.joint_names), "xi's per-joint slices index the entity's joints"
