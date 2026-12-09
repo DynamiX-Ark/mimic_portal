@@ -23,6 +23,10 @@ function biNode(zh, en) {
   return document.createTextNode(zh);
 }
 
+function pickText(zh, en) {
+  return window.MP_I18N ? window.MP_I18N.pick(zh, en) : zh;
+}
+
 function relativeChangeBi(before, after, decreaseZh, increaseZh, decreaseEn, increaseEn) {
   const ratio = 100 * (1 - after / before);
   if (ratio === 0) return biNode("持平", "unchanged");
@@ -186,82 +190,248 @@ document.querySelector("main")?.addEventListener("click", (event) => {
 window.addEventListener("hashchange", () => linkedExperiment(location.hash)?.scrollIntoView());
 linkedExperiment(location.hash)?.scrollIntoView();
 
-// Sticky Top Navbar Builder (top-level sections only, no numbering, visible-language labels)
+// Dual-Sidebar Chapter Index + Contextual "On this page" TOC
 const nav = document.querySelector("nav.toc");
 const navLinksHost = nav?.querySelector(".nav-links");
-let navLinks = [];
-let navTargets = [];
-let lastActive = -1;
+const pageToc = document.querySelector("aside.page-toc");
+const pageTocInner = pageToc?.querySelector(".page-toc-inner");
+const pageTocChapter = pageToc?.querySelector(".page-toc-chapter");
+const pageTocNav = pageToc?.querySelector(".page-toc-nav");
 
-function visibleHeadingLabel(heading) {
+let chapterEntries = [];
+let chapterLinks = [];
+let activeChapterIndex = -1;
+let subLinks = [];
+let subTargets = [];
+let activeSubIndex = -1;
+
+function visibleLabelFromEl(el) {
+  if (!el) return "";
   const lang = window.MP_I18N ? window.MP_I18N.lang() : "zh";
-  const spanSel = lang === "en" ? ':scope > [lang="en"]' : ':scope > [lang="zh-CN"]';
-  const span = heading.querySelector(spanSel);
-  let text = "";
-  if (span) {
-    text = span.textContent;
-  } else if (lang === "en" && heading.dataset.navEn) {
-    text = heading.dataset.navEn;
-  } else {
-    text = heading.innerText || heading.textContent;
-  }
-  return text.replace(/\s*[·・]?\s*\d+\s*(?:项|items?)\s*$/iu, "").replace(/\s+/g, " ").trim();
+  const hiddenSel = lang === "en" ? '[lang="zh-CN"]' : '[lang="en"]';
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll(hiddenSel).forEach((n) => n.remove());
+  clone.querySelectorAll("small").forEach((n) => n.remove());
+  return (clone.textContent || "")
+    .replace(/\s*[·・]?\s*\d+\s*(?:项|items?|clips?|motions?)\s*$/iu, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-function buildTopNavbar() {
-  if (!nav || !navLinksHost) return;
-  const items = [];
-  for (const heading of document.querySelectorAll("main > section > h2, main > h2")) {
-    if (heading.closest(".comparison-summary-row")) continue;
-    const section = heading.closest("section[id]");
-    const targetId = heading.id && !section ? heading.id : section?.id || heading.id;
-    if (!targetId) continue;
-    const label = visibleHeadingLabel(heading);
-    const link = element("a", label);
-    link.href = `#${targetId}`;
-    items.push(link);
+function chapterHeadingLabel(id) {
+  if (id === "top") return pickText("概览", "Overview");
+  const el = document.getElementById(id);
+  if (!el) return "";
+  const heading = el.matches("h2") ? el : el.querySelector(":scope > h2");
+  if (!heading) return "";
+  const lang = window.MP_I18N ? window.MP_I18N.lang() : "zh";
+  if (lang === "en" && !heading.querySelector('[lang="en"]') && heading.dataset.navEn) {
+    return heading.dataset.navEn.trim();
   }
-  navLinksHost.replaceChildren(...items);
-  navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
-  navLinks = items;
-  navTargets = navLinks.map((link) => document.getElementById(link.hash.slice(1)));
-  lastActive = -1;
-  updateScrollspy();
+  return visibleLabelFromEl(heading);
 }
 
-function updateScrollspy() {
-  if (!navLinks.length) return;
-  if (navLinksHost) {
-    navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
+function collectSubItems(chapterId) {
+  if (chapterId === "method") {
+    return [
+      { id: "dataset", level: 1, label: visibleLabelFromEl(document.getElementById("dataset-title")) },
+      { id: "dataset-distribution", level: 2, label: visibleLabelFromEl(document.getElementById("dataset-distribution")) },
+      { id: "dataset-categories", level: 2, label: visibleLabelFromEl(document.getElementById("dataset-categories")) },
+      { id: "framework", level: 1, label: visibleLabelFromEl(document.getElementById("framework-title")) },
+      { id: "framework-modules", level: 2, label: visibleLabelFromEl(document.getElementById("framework-modules")) },
+      { id: "framework-training", level: 2, label: visibleLabelFromEl(document.getElementById("framework-training")) },
+    ].filter((item) => item.label && document.getElementById(item.id));
   }
-  let active = 0;
-  navTargets.forEach((target, index) => {
-    if (target && target.getBoundingClientRect().top < 140) active = index;
+  if (chapterId === "results") {
+    return [
+      { id: "lumo-benchmark", level: 1, label: visibleLabelFromEl(document.getElementById("lumo-benchmark")) },
+      { id: "sonic-comparison", level: 1, label: visibleLabelFromEl(document.getElementById("sonic-comparison")) },
+      { id: "sonic-accuracy", level: 2, label: visibleLabelFromEl(document.querySelector("#sonic-accuracy > h4")) },
+      { id: "sonic-replays", level: 2, label: visibleLabelFromEl(document.querySelector("#sonic-replays > h4")) },
+      { id: "sonic-budget", level: 2, label: visibleLabelFromEl(document.querySelector("#sonic-budget > h4")) },
+      { id: "sonic-protocol", level: 2, label: pickText("评测口径与参考来源", "Protocol & References") },
+    ].filter((item) => item.label && document.getElementById(item.id));
+  }
+  if (chapterId === "videos") {
+    return [
+      { id: "videos-simple", level: 1, label: visibleLabelFromEl(document.getElementById("videos-simple")) },
+      { id: "videos-basic", level: 1, label: visibleLabelFromEl(document.getElementById("videos-basic")) },
+      { id: "videos-sonic-heading", level: 1, label: visibleLabelFromEl(document.getElementById("videos-sonic-heading")) },
+      { id: "flip-specialists", level: 1, label: visibleLabelFromEl(document.getElementById("flip-specialists")) },
+    ].filter((item) => item.label && document.getElementById(item.id));
+  }
+  if (chapterId === "supermimic") {
+    const items = [];
+    if (document.getElementById("ablation-explorer")) {
+      items.push({ id: "ablation-explorer", level: 1, label: pickText("消融实验全景图", "Ablation Explorer") });
+    }
+    for (const h3 of document.querySelectorAll("section.ablation-study:not(.comparison-study) > h3[id]")) {
+      items.push({ id: h3.id, level: 1, label: visibleLabelFromEl(h3) });
+    }
+    return items;
+  }
+  if (chapterId === "recipe") {
+    return [...document.querySelectorAll("#recipe .direction-card[id]")].map((card) => ({
+      id: card.id,
+      level: 1,
+      label: visibleLabelFromEl(card.querySelector('strong[id^="direction-title-"]')),
+    })).filter((item) => item.label);
+  }
+  if (chapterId === "robustness") {
+    return [
+      { id: "robustness-motion", level: 1, label: visibleLabelFromEl(document.getElementById("robustness-motion")) },
+      { id: "robustness-push", level: 1, label: visibleLabelFromEl(document.getElementById("robustness-push")) },
+    ].filter((item) => item.label && document.getElementById(item.id));
+  }
+  return [];
+}
+
+const CHAPTER_GROUPS = [
+  {
+    zh: "概览与评测",
+    en: "Overview & Results",
+    ids: ["top", "highlights", "method", "results", "videos"],
+  },
+  {
+    zh: "系统消融与拓展",
+    en: "Ablations & Extensions",
+    ids: ["supermimic", "recipe", "robustness", "use"],
+  },
+];
+
+function keepVisibleInScroller(scroller, child) {
+  if (!scroller || !child) return;
+  const scRect = scroller.getBoundingClientRect();
+  const chRect = child.getBoundingClientRect();
+  if (chRect.top < scRect.top + 36) {
+    scroller.scrollTop += chRect.top - scRect.top - 48;
+  } else if (chRect.bottom > scRect.bottom - 16) {
+    scroller.scrollTop += chRect.bottom - scRect.bottom + 24;
+  }
+}
+
+function renderRightToc(chapter) {
+  if (!pageToc || !pageTocInner || !pageTocChapter || !pageTocNav) return;
+  if (!chapter) {
+    pageTocInner.hidden = true;
+    pageTocNav.replaceChildren();
+    subLinks = [];
+    subTargets = [];
+    activeSubIndex = -1;
+    return;
+  }
+  const items = chapter.subItems;
+  pageTocChapter.textContent = chapter.label;
+  if (!items.length) {
+    pageTocInner.hidden = true;
+    pageTocNav.replaceChildren();
+    subLinks = [];
+    subTargets = [];
+    activeSubIndex = -1;
+    return;
+  }
+  const nodes = items.map((item) => {
+    const a = element("a", item.label, item.level === 2 ? "toc-l2" : "toc-l1");
+    a.href = `#${item.id}`;
+    return a;
   });
-  if (active === lastActive) return;
-  navLinks.forEach((link, index) => {
-    const isCurrent = index === active;
+  pageTocNav.replaceChildren(...nodes);
+  pageTocInner.hidden = false;
+  subLinks = nodes;
+  subTargets = items.map((item) => document.getElementById(item.id));
+  activeSubIndex = -1;
+}
+
+function updateRightScrollspy() {
+  if (!subLinks.length || !pageToc) return;
+  let active = 0;
+  subTargets.forEach((target, idx) => {
+    if (target && target.getBoundingClientRect().top < 120) active = idx;
+  });
+  if (active === activeSubIndex) return;
+  subLinks.forEach((link, idx) => {
+    const isCurrent = idx === active;
     link.classList.toggle("on", isCurrent);
     if (isCurrent) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   });
-  if (navLinksHost) {
-    const activeLink = navLinks[active];
-    const targetLeft = activeLink.offsetLeft - (navLinksHost.clientWidth - activeLink.offsetWidth) / 2;
-    if (navLinksHost.scrollWidth > navLinksHost.clientWidth) {
-      navLinksHost.scrollLeft = Math.max(0, targetLeft);
-    }
-  }
-  lastActive = active;
+  keepVisibleInScroller(pageToc, subLinks[active]);
+  activeSubIndex = active;
 }
 
-buildTopNavbar();
-window.addEventListener("scroll", updateScrollspy, { passive: true });
-window.addEventListener("resize", () => {
-  lastActive = -1;
-  updateScrollspy();
-});
-document.addEventListener("langchange", buildTopNavbar);
+function buildNavigation() {
+  if (!nav || !navLinksHost) return;
+  const nodes = [];
+  chapterEntries = [];
+  chapterLinks = [];
+
+  for (const group of CHAPTER_GROUPS) {
+    const groupLabel = element("div", pickText(group.zh, group.en), "toc-group-label");
+    nodes.push(groupLabel);
+    for (const id of group.ids) {
+      const target = document.getElementById(id);
+      if (!target) continue;
+      const label = chapterHeadingLabel(id);
+      const link = element("a", label);
+      link.href = `#${id}`;
+      nodes.push(link);
+      chapterLinks.push(link);
+      chapterEntries.push({
+        id,
+        label,
+        target,
+        subItems: collectSubItems(id),
+      });
+    }
+  }
+
+  navLinksHost.replaceChildren(...nodes);
+  navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
+  activeChapterIndex = -1;
+  updateScrollspy(true);
+}
+
+const mobileLayout = matchMedia("(max-width: 959px)");
+
+function updateScrollspy(forceRenderRight = false) {
+  if (!chapterLinks.length) return;
+  if (navLinksHost) {
+    navLinksHost.classList.toggle(
+      "is-scrollable",
+      mobileLayout.matches && navLinksHost.scrollWidth > navLinksHost.clientWidth + 1
+    );
+  }
+  const threshold = mobileLayout.matches ? 140 : 120;
+  let active = 0;
+  chapterEntries.forEach((entry, index) => {
+    if (entry.target.getBoundingClientRect().top < threshold) active = index;
+  });
+
+  if (active !== activeChapterIndex || forceRenderRight) {
+    chapterLinks.forEach((link, index) => {
+      const isCurrent = index === active;
+      link.classList.toggle("on", isCurrent);
+      if (isCurrent) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+    if (mobileLayout.matches && navLinksHost && navLinksHost.scrollWidth > navLinksHost.clientWidth) {
+      const activeLink = chapterLinks[active];
+      const targetLeft = activeLink.offsetLeft - (navLinksHost.clientWidth - activeLink.offsetWidth) / 2;
+      navLinksHost.scrollLeft = Math.max(0, targetLeft);
+    } else if (!mobileLayout.matches) {
+      keepVisibleInScroller(nav, chapterLinks[active]);
+    }
+    activeChapterIndex = active;
+    renderRightToc(chapterEntries[active]);
+  }
+  updateRightScrollspy();
+}
+
+buildNavigation();
+window.addEventListener("scroll", () => updateScrollspy(false), { passive: true });
+window.addEventListener("resize", () => updateScrollspy(true));
+mobileLayout.addEventListener("change", () => updateScrollspy(true));
+document.addEventListener("langchange", buildNavigation);
 
 function revealExperimentTarget() {
   const id = location.hash.slice(1);

@@ -4,10 +4,9 @@ html[data-ui-lang="en"] body [lang="zh-CN"] {
   display: none !important;
 }
 
-/* Preserve position: sticky while preventing accidental horizontal page overflow. */
-html,
-body {
-  max-width: 100%;
+/* Keep html/body overflow visible so sticky sidebars work; clip overflow inside .page-center. */
+.page-center {
+  min-width: 0;
   overflow-x: clip;
 }
 
@@ -22,12 +21,58 @@ details,
   min-width: 0;
 }
 
-main [id] {
-  scroll-margin-top: 68px;
-}
-
 code {
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 960px) {
+  header#top > *,
+  main,
+  footer {
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  main,
+  footer {
+    padding-inline: clamp(20px, 2.4vw, 36px);
+  }
+  main {
+    padding-bottom: 48px;
+  }
+  footer {
+    margin-top: 24px;
+    margin-bottom: 48px;
+  }
+  h2[id],
+  h3[id],
+  h4[id],
+  section[id],
+  header[id],
+  main [id] {
+    scroll-margin-top: 24px;
+  }
+}
+
+@media (max-width: 959px) {
+  footer {
+    max-width: 1080px;
+    margin: 24px auto 48px;
+    padding-inline: 20px;
+  }
+  h2[id],
+  h3[id],
+  h4[id],
+  section[id],
+  header[id],
+  main [id] {
+    scroll-margin-top: 98px;
+  }
+}
+
+@media (max-width: 420px) {
+  footer {
+    padding-inline: 15px;
+  }
 }
 
 /* Hero & Teaser Showcase */
@@ -42,7 +87,7 @@ header#top .tagline {
 }
 
 .hero-teaser {
-  max-width: 1000px;
+  max-width: 960px;
   margin: 26px auto 0;
   border: 1px solid #cddcf2;
   border-radius: 14px;
@@ -99,30 +144,42 @@ header#top .tagline {
   margin-top: 0;
 }
 
-/* Condensed Method: Dataset & Framework */
+@media (min-width: 1360px) {
+  .hero-highlights {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1359px) {
+  .hero-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 539px) {
+  .hero-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Dataset & Framework in #method */
 #method .dataset-flow {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   margin: 14px 0 12px;
 }
 
 #method .dataset-flow article {
-  padding: 14px 15px;
+  padding: 16px 18px;
 }
 
 #method .dataset-count {
-  font-size: 1.32rem;
+  font-size: 1.45rem;
 }
 
 #method .dataset-flow p {
-  font-size: .86rem;
-  line-height: 1.6;
-}
-
-@media (max-width: 960px) {
-  #method .dataset-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  font-size: .9rem;
+  line-height: 1.68;
 }
 
 @media (max-width: 560px) {
@@ -131,32 +188,63 @@ header#top .tagline {
   }
 }
 
-.method-figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin: 14px 0;
+.method-subsection {
+  margin: 26px 0;
 }
 
-.method-figure-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.method-figure-card h4 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+.method-subsection h4 {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
   color: #20395f;
+  border-left: 3px solid var(--brand-blue);
+  padding-left: 10px;
 }
 
-.method-figure-card figure {
+.method-subsection > p {
+  margin: 8px 0 14px;
+  color: #364b68;
+  line-height: 1.7;
+}
+
+.dataset-figure {
+  margin: 14px 0;
+  background: #fff;
+  border: 1px solid #d7e3f4;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(17, 38, 74, .03);
+}
+
+.dataset-figure-body {
+  padding: 14px 16px;
+  background: #fff;
+}
+
+.dataset-figure--tsne img {
+  max-width: 760px;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  margin: 0 auto;
+}
+
+.dataset-figure--categories img {
+  max-width: 880px;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  margin: 0 auto;
+}
+
+.dataset-figure figcaption {
+  border-top: 1px solid #e6eef9;
+  background: #f8fbff;
+  padding: 10px 16px;
   margin: 0;
-}
-
-@media (max-width: 820px) {
-  .method-figures {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 details.method-detail {
@@ -216,6 +304,12 @@ details.method-detail > p {
 }
 
 /* Results & SONIC Summary + Cards */
+#lumo-benchmark {
+  margin: 18px 0 10px;
+  font-size: 1.15rem;
+  color: #15366c;
+}
+
 .comparison-summary .method-sonic {
   color: var(--sonic);
 }
