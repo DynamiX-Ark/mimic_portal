@@ -1,0 +1,481 @@
+/* Bilingual visibility rules & modern project-page layout styles. */
+html[data-ui-lang="zh"] body [lang="en"],
+html[data-ui-lang="en"] body [lang="zh-CN"] {
+  display: none !important;
+}
+
+body {
+  background: #fff;
+}
+
+/* Keep html/body/page-shell overflow visible so sticky sidebars work; clip overflow inside .page-center. */
+.page-center {
+  min-width: 0;
+  overflow-x: clip;
+  padding: 28px clamp(24px, 2.8vw, 42px) 64px;
+}
+
+main,
+header,
+section,
+article,
+figure,
+details,
+.scroll,
+.framework-figure {
+  min-width: 0;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+.page-center > header#top,
+.page-center > header#top > *,
+.page-center > main,
+.page-center > footer {
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.page-center > main {
+  margin: 0;
+  padding: 0;
+}
+
+.page-center > footer {
+  margin: 48px 0 0;
+  padding: 18px 0 0;
+}
+
+/* Clean white hero aligned to the 28px top baseline of both sidebars */
+.page-center > header#top {
+  background: #fff;
+  background-image: none;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 0 0 28px;
+  margin: 0 0 28px;
+  text-align: center;
+}
+
+.page-center > header#top .tagline {
+  margin-inline: auto;
+  max-width: 72ch;
+}
+
+@media (min-width: 960px) {
+  h2[id],
+  h3[id],
+  h4[id],
+  section[id],
+  header[id],
+  main [id],
+  .hero-teaser[id],
+  .hero-highlights[id] {
+    scroll-margin-top: 76px;
+  }
+}
+
+@media (max-width: 959px) {
+  .page-center {
+    padding: 18px 15px 48px;
+  }
+  .page-center > header#top {
+    padding: 0 0 22px;
+    margin: 0 0 22px;
+  }
+  h2[id],
+  h3[id],
+  h4[id],
+  section[id],
+  header[id],
+  main [id],
+  .hero-teaser[id],
+  .hero-highlights[id] {
+    scroll-margin-top: 98px;
+  }
+}
+
+/* Hero Teaser Showcase */
+.hero-teaser {
+  max-width: 100%;
+  margin: 24px auto 0;
+  border: 1px solid #cddcf2;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(17, 38, 74, .07);
+}
+
+.hero-teaser video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1920 / 486;
+  background: #e9eff8;
+}
+
+.hero-teaser-caption {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid #e1eaf6;
+  background: #f8fbff;
+  color: var(--mute);
+  font-size: .84rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Highlights / TL;DR */
+#highlights {
+  margin-top: 0;
+}
+
+#highlights h2 {
+  margin-top: 0;
+}
+
+.tldr-callout {
+  margin: 14px 0 20px;
+  padding: 15px 18px;
+  border: 1px solid #cbdcf7;
+  border-left: 4px solid var(--brand-blue);
+  border-radius: 10px;
+  background: #f5f9ff;
+  color: var(--ink);
+  font-size: .98rem;
+  line-height: 1.72;
+}
+
+.tldr-callout strong {
+  color: var(--brand-blue);
+}
+
+#highlights .hero-highlights {
+  margin-top: 0;
+}
+
+@media (min-width: 1360px) {
+  .hero-highlights {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1359px) {
+  .hero-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 539px) {
+  .hero-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Dataset & Framework in #method */
+#method .dataset-flow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0 12px;
+}
+
+#method .dataset-flow article {
+  padding: 16px 18px;
+}
+
+#method .dataset-count {
+  font-size: 1.45rem;
+}
+
+#method .dataset-flow p {
+  font-size: .9rem;
+  line-height: 1.68;
+}
+
+@media (max-width: 560px) {
+  #method .dataset-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.method-subsection {
+  margin: 26px 0;
+}
+
+.method-subsection h4 {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
+  color: #20395f;
+  border-left: 3px solid var(--brand-blue);
+  padding-left: 10px;
+}
+
+.method-subsection > p {
+  margin: 8px 0 14px;
+  color: #364b68;
+  line-height: 1.7;
+}
+
+.dataset-figure {
+  margin: 14px 0;
+  background: #fff;
+  border: 1px solid #d7e3f4;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(17, 38, 74, .03);
+}
+
+.dataset-figure-body {
+  padding: 14px 16px;
+  background: #fff;
+}
+
+.dataset-figure--tsne img {
+  max-width: 760px;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  margin: 0 auto;
+}
+
+.dataset-figure--categories img {
+  max-width: 880px;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  margin: 0 auto;
+}
+
+.dataset-figure figcaption {
+  border-top: 1px solid #e6eef9;
+  background: #f8fbff;
+  padding: 10px 16px;
+  margin: 0;
+}
+
+details.method-detail {
+  margin: 14px 0 18px;
+  border-top: 0;
+  padding-top: 0;
+}
+
+details.method-detail > summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: 11px 14px;
+  border: 1px solid #c9daf3;
+  border-radius: 8px;
+  background: #f4f8ff;
+  color: var(--brand-blue);
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.method-detail > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.method-detail > summary::marker {
+  content: "";
+}
+
+details.method-detail > summary::before {
+  content: "▸";
+  flex: 0 0 auto;
+}
+
+details.method-detail[open] > summary::before {
+  content: "▾";
+}
+
+details.method-detail > summary:hover {
+  background: #e9f1ff;
+}
+
+details.method-detail .ablation-toggle-hint {
+  margin-left: auto;
+  font-size: .88rem;
+}
+
+details.method-detail .when-open { display: none; }
+details.method-detail[open] .when-open { display: inline; }
+details.method-detail[open] .when-closed { display: none; }
+
+details.method-detail > .scroll,
+details.method-detail > p {
+  margin-top: 10px;
+}
+
+/* Results & SONIC Summary + Cards */
+#lumo-benchmark {
+  margin: 18px 0 10px;
+  font-size: 1.15rem;
+  color: #15366c;
+}
+
+.comparison-summary-row {
+  grid-template-columns: minmax(0, 1.18fr) repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  white-space: normal;
+  align-items: stretch;
+}
+
+.comparison-summary-row > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 3px 6px;
+  padding: 14px 12px;
+  font-size: clamp(.86rem, 1.05vw, .96rem);
+  line-height: 1.38;
+}
+
+.comparison-summary .method-sonic {
+  color: var(--sonic);
+}
+
+.comparison-summary-row--sonic sup {
+  font-size: .72em;
+  color: var(--mute);
+  margin-inline-start: 2px;
+}
+
+@media (max-width: 680px) {
+  .comparison-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    white-space: normal;
+  }
+  .comparison-summary-row > * {
+    padding: 11px 14px;
+  }
+  .comparison-summary-row > * + * {
+    border-left: 0;
+    border-top: 1px solid #cbdcf7;
+  }
+}
+
+#sonic-comparison {
+  margin-top: 38px;
+  padding-top: 18px;
+  border-top: 1px solid #dce6f5;
+  font-size: 1.28rem;
+  color: #15366c;
+}
+
+.comparison-study {
+  margin: 26px 0 34px;
+  padding-top: 18px;
+  border-top: 1px solid #dddfe5;
+}
+
+.comparison-study h4 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: #20395f;
+  border-left: 3px solid var(--brand-blue);
+  padding-left: 10px;
+}
+
+.comparison-study h4 small {
+  font-weight: 500;
+  color: var(--mute);
+}
+
+/* Protocol details inside #results, matching 固定评测的通过条件 */
+#sonic-protocol {
+  margin-top: 18px;
+  padding-top: 12px;
+}
+
+#sonic-protocol summary {
+  color: var(--brand-blue);
+}
+
+.sonic-protocol-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 22px;
+  margin: 12px 0;
+}
+
+.sonic-protocol-grid dt {
+  font-weight: 700;
+  color: #183b73;
+  font-size: .9rem;
+}
+
+.sonic-protocol-grid dd {
+  margin: 3px 0 0;
+  color: #465a75;
+  font-size: .86rem;
+  line-height: 1.62;
+}
+
+.sonic-source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.sonic-source-chips a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid #cad9f0;
+  border-radius: 6px;
+  background: #f8fbff;
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sonic-source-chips a:hover {
+  background: #e9f1ff;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .sonic-protocol-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* SONIC paired replay videos inside #videos */
+#videos-sonic-heading {
+  margin-top: 32px;
+}
+
+.sonic-replay-videos figure {
+  border: 1px solid #d7e3f4;
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  background: #fbfdff;
+}
+
+.sonic-replay-videos figcaption {
+  margin-top: 8px;
+  font-size: .84rem;
+  color: #465a75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Highlight flash when jumping from ablation explorer or experiment ref */
+@keyframes rowFlash {
+  0% { background-color: #dce9ff; }
+  100% { background-color: transparent; }
+}
+
+tr.explorer-flash {
+  animation: rowFlash 1.8s ease-out;
+}

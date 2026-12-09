@@ -10,20 +10,55 @@
   const selected = checkpoints[checkpoints.length - 1];
 
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const I18N = {
+    lang: () => (window.MP_I18N ? window.MP_I18N.lang() : "zh"),
+    pick: (zh, en) => (window.MP_I18N ? window.MP_I18N.pick(zh, en) : zh),
+    bi: (zh, en) => {
+      if (window.MP_I18N) return window.MP_I18N.bi(zh, en);
+      const s = document.createElement("span");
+      s.textContent = zh;
+      return s;
+    },
+  };
+
+  const GROUP_EN = {
+    "行走": "Walking",
+    "跑步 / 冲刺": "Running / Sprinting",
+    "舞蹈": "Dancing",
+    "武术 / 运动": "Martial Arts / Sports",
+    "倒地与起身": "Fall & Get-Up",
+    "跳跃": "Jumping",
+  };
+  const GROUP_ORDER = ["行走", "跑步 / 冲刺", "舞蹈", "武术 / 运动", "倒地与起身", "跳跃"];
+
+  const REPLAY_EN = {
+    "spin-jump": "Spin Jump",
+    "clap": "Two-Hand Clap",
+    "pick": "Side Two-Hand Pick",
+    "dance": "Macarena Dance",
+  };
+
   const byId = (id) => document.getElementById(id);
   const jointRmse = (record) => record.full_joint_rmse_rad;
   const sonicError = (clip) => clip.sonic_joint_rmse_rad;
   const dobotError = (clip) => clip.dobot_joint_rmse_rad;
   const errorDelta = (clip) => dobotError(clip) - sonicError(clip);
   const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
+  const groupEn = (clipGroup, sampleClip) => sampleClip?.group_en || GROUP_EN[clipGroup] || clipGroup;
+  const replayEn = (replay) => replay.title_en || REPLAY_EN[replay.id] || replay.title;
 
   const fmt = (number, places = 1) =>
-    number.toLocaleString("zh-CN", {
+    number.toLocaleString("en-US", {
       minimumFractionDigits: places,
       maximumFractionDigits: places,
     });
   const trainingHours = (seconds) => fmt(seconds / 3600, 2);
-  const pct = (value) => fmt(value * 100, 1) + "%";
+  const pct = (value, places = 1) => fmt(value * 100, places) + "%";
+  const signedPct = (pctVal) => {
+    if (!Number.isFinite(pctVal) || Math.abs(pctVal) < 0.05) return "0.0%";
+    return (pctVal > 0 ? "+" : "−") + fmt(Math.abs(pctVal), 1) + "%";
+  };
+  const statTone = (advantage) => (advantage > 0 ? "stat-good" : advantage < 0 ? "stat-bad" : "");
 
   function svgEl(tag, attrs = {}, text) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -34,172 +69,157 @@
     return el;
   }
 
-  function addRow(tableId, heading, cells) {
-    const tbody = byId(tableId)?.tBodies[0];
-    if (!tbody) return null;
-    const tr = tbody.insertRow();
-    const th = document.createElement("th");
-    th.scope = "row";
-    th.textContent = heading;
-    tr.append(th);
-    for (const cell of cells) {
-      const td = tr.insertCell();
-      if (cell && typeof cell === "object" && "html" in cell) {
-        td.innerHTML = cell.html;
-        if (cell.sort !== undefined) td.dataset.sortValue = String(cell.sort);
-        if (cell.className) td.className = cell.className;
-      } else {
-        td.textContent = String(cell);
-      }
+  function makeCell(content, { className = "", sortValue, isHeader = false } = {}) {
+    const cell = document.createElement(isHeader ? "th" : "td");
+    if (isHeader) cell.scope = "row";
+    if (className) cell.className = className;
+    if (sortValue !== undefined) cell.dataset.sortValue = String(sortValue);
+    if (content instanceof Node) cell.append(content);
+    else cell.textContent = String(content);
+    return cell;
+  }
+
+  function deltaSpan(relRatio, decimals = 1) {
+    const pctVal = relRatio * 100;
+    const abs = Math.abs(pctVal);
+    const span = document.createElement("span");
+    const tone = statTone(-pctVal);
+    if (tone) span.className = tone;
+    if (abs < 0.005) {
+      span.textContent = "0.0%";
+    } else {
+      const sign = pctVal > 0 ? "+" : "−";
+      span.textContent = `${sign}${fmt(abs, decimals)}%`;
     }
-    return tr;
+    return span;
   }
 
-  function changeBadge(value, isPercent = false) {
-    const amount = isPercent ? pct(Math.abs(value)) : fmt(Math.abs(value), 4) + " rad";
-    if (value < 0) return `<span class="sonic-improvement">降低 ${amount}</span>`;
-    if (value > 0) return `<span class="sonic-regression">升高 ${amount}</span>`;
-    return amount;
-  }
-
-  // 1. Headline metrics
+  // Computed headline values
   const dobotHours = selected.wall / 3600;
   const sonicHours = sonic.timed_seconds / 3600;
   const sonicGpuHours = sonicHours * sonic.gpus;
-  const gpuHoursRatio = Math.round(sonicGpuHours / dobotHours);
-  const betterCount = clips.filter((c) => errorDelta(c) < 0).length;
 
-  const setTxt = (id, value) => {
-    const el = byId(id);
-    if (el) el.textContent = value;
+  // 1. Summary row hooks ([data-sonic-stat="joint"] and [data-sonic-stat="gpuh"])
+  const jointRatio = 100 * (1 - jointRmse(selected) / jointRmse(baseline));
+  const gpuhRatio = 100 * (1 - dobotHours / sonicGpuHours);
+
+  const summaryValues = {
+    joint: {
+      zh: jointRatio === 0 ? "持平" : `${jointRatio > 0 ? "低" : "高"} ${fmt(Math.abs(jointRatio), 1)}%`,
+      en: jointRatio === 0 ? "tied" : `${jointRatio > 0 ? "lower" : "higher"} by ${fmt(Math.abs(jointRatio), 1)}%`,
+      advantage: jointRatio,
+    },
+    gpuh: {
+      zh: gpuhRatio === 0 ? "持平" : `${gpuhRatio > 0 ? "减少" : "增加"} ${fmt(Math.abs(gpuhRatio), 2)}%`,
+      en: gpuhRatio === 0 ? "tied" : `${gpuhRatio > 0 ? "lower" : "higher"} by ${fmt(Math.abs(gpuhRatio), 2)}%`,
+      advantage: gpuhRatio,
+    },
   };
-  setTxt("sonic-headline-dobot", fmt(jointRmse(selected), 4));
-  setTxt("sonic-headline-sonic", fmt(jointRmse(baseline), 4));
-  setTxt("sonic-headline-dobot-hours", trainingHours(selected.wall));
-  setTxt("sonic-headline-sonic-hours", trainingHours(sonic.timed_seconds));
-  setTxt("sonic-joint-reduction", "−" + pct(1 - jointRmse(selected) / jointRmse(baseline)));
-  setTxt("sonic-better-count", `${betterCount} / ${clips.length}`);
-  setTxt("sonic-budget-ratio", `~${gpuHoursRatio.toLocaleString("zh-CN")}×`);
 
-  // 2. Category precision table + filter select
-  const groupSelect = byId("sonic-clip-group");
-  const groups = ["行走", "跑步 / 冲刺", "舞蹈", "武术 / 运动", "倒地与起身", "跳跃"];
-  for (const group of ["全部轨迹", ...groups]) {
-    const samples = group === "全部轨迹" ? clips : clips.filter((c) => c.group === group);
+  for (const el of document.querySelectorAll("[data-sonic-stat]")) {
+    const entry = summaryValues[el.dataset.sonicStat];
+    if (!entry) continue;
+    el.replaceChildren(I18N.bi(entry.zh, entry.en));
+    const tone = statTone(entry.advantage);
+    if (tone) el.classList.add(tone);
+  }
+
+  // 2. Card 1 (#sonic-accuracy): delta figure, grouped clip table, interactive scatter
+  const categoryStats = [];
+  const allSMean = mean(clips.map(sonicError));
+  const allDMean = mean(clips.map(dobotError));
+  const allRelPct = ((allDMean - allSMean) / allSMean) * 100;
+
+  for (const group of GROUP_ORDER) {
+    const samples = clips.filter((c) => c.group === group);
     if (!samples.length) continue;
     const sMean = mean(samples.map(sonicError));
     const dMean = mean(samples.map(dobotError));
-    const rel = (dMean - sMean) / sMean;
-    const row = addRow("sonic-precision", group, [
-      { html: fmt(samples.length, 0), sort: samples.length, className: "n" },
-      { html: fmt(sMean, 4), sort: sMean, className: "n sonic-col" },
-      { html: fmt(dMean, 4), sort: dMean, className: "n dobot-col" },
-      { html: changeBadge(rel, true), sort: rel, className: "n" },
-    ]);
-    if (row && group !== "全部轨迹") {
-      row.dataset.group = group;
-      row.tabIndex = 0;
-      row.setAttribute("role", "button");
-      row.title = `点击筛选「${group}」轨迹`;
-      if (groupSelect) groupSelect.add(new Option(group, group));
-    } else if (row && group === "全部轨迹") {
-      row.dataset.group = "";
-      row.tabIndex = 0;
-      row.setAttribute("role", "button");
-      row.title = "点击查看全部轨迹";
+    const relPct = ((dMean - sMean) / sMean) * 100;
+    categoryStats.push({
+      group,
+      en: groupEn(group, samples[0]),
+      samples,
+      sMean,
+      dMean,
+      relPct,
+    });
+  }
+
+  if (typeof window.renderDeltaFigure === "function") {
+    window.renderDeltaFigure("#sonic-accuracy-figure", {
+      ariaLabel: "40 条 LAFAN1 轨迹按动作类别的 Joint RMSE 相对变化（DobotMimic 相对于 SONIC）",
+      ariaLabel_en: "Joint RMSE relative change across 40 LAFAN1 clips by motion category (DobotMimic vs. SONIC)",
+      metrics: [
+        {
+          key: "joint_rmse",
+          label: { zh: "Joint RMSE", en: "Joint RMSE" },
+          pattern: "solid",
+        },
+      ],
+      groups: [
+        {
+          label: { zh: `全部轨迹 (${clips.length})`, en: `All clips (${clips.length})` },
+          bars: [{ metric: "joint_rmse", value: allRelPct }],
+        },
+        ...categoryStats.map((cat) => ({
+          label: { zh: `${cat.group} (${cat.samples.length})`, en: `${cat.en} (${cat.samples.length})` },
+          bars: [{ metric: "joint_rmse", value: cat.relPct }],
+        })),
+      ],
+    });
+  }
+
+  const accuracyBody = byId("sonic-accuracy-table")?.tBodies[0];
+  if (accuracyBody) {
+    const frag = document.createDocumentFragment();
+    for (const cat of categoryStats) {
+      const subRow = document.createElement("tr");
+      subRow.className = "ablation-subgroup";
+      const subTh = document.createElement("th");
+      subTh.colSpan = 4;
+      const deltaStr = signedPct(cat.relPct);
+      subTh.append(
+        I18N.bi(
+          `${cat.group} · ${cat.samples.length} 条（均值 ${fmt(cat.sMean, 4)} → ${fmt(cat.dMean, 4)} rad，${deltaStr}）`,
+          `${cat.en} · ${cat.samples.length} clips (mean ${fmt(cat.sMean, 4)} → ${fmt(cat.dMean, 4)} rad, ${deltaStr})`
+        )
+      );
+      subRow.append(subTh);
+      frag.append(subRow);
+
+      const sortedClips = cat.samples
+        .slice()
+        .sort((a, b) => errorDelta(a) / sonicError(a) - errorDelta(b) / sonicError(b));
+
+      for (const clip of sortedClips) {
+        const sVal = sonicError(clip);
+        const dVal = dobotError(clip);
+        const rel = (dVal - sVal) / sVal;
+
+        const row = document.createElement("tr");
+        const clipCell = document.createElement("td");
+        clipCell.dataset.sortValue = clip.clip;
+        const code = document.createElement("code");
+        code.textContent = clip.clip;
+        const dur = document.createElement("small");
+        dur.textContent = `${fmt(clip.seconds, 1)} s`;
+        clipCell.append(code, dur);
+
+        row.append(
+          clipCell,
+          makeCell(fmt(sVal, 4), { className: "n sonic-col", sortValue: sVal }),
+          makeCell(fmt(dVal, 4), { className: "n dobot-col", sortValue: dVal }),
+          makeCell(deltaSpan(rel, 1), { className: "n", sortValue: rel * 100 })
+        );
+        frag.append(row);
+      }
     }
+    accuracyBody.replaceChildren(frag);
   }
 
-  // 3. 40-clip detail table
-  for (const clip of clips.slice().sort((a, b) => errorDelta(a) - errorDelta(b))) {
-    const delta = errorDelta(clip);
-    const row = addRow("sonic-clip-list", clip.clip, [
-      { html: clip.group, sort: clip.group },
-      { html: fmt(clip.seconds, 1) + " s", sort: clip.seconds, className: "n" },
-      { html: fmt(sonicError(clip), 4), sort: sonicError(clip), className: "n sonic-col" },
-      { html: fmt(dobotError(clip), 4), sort: dobotError(clip), className: "n dobot-col" },
-      { html: changeBadge(delta, false), sort: delta, className: "n" },
-    ]);
-    if (row) row.firstElementChild.classList.add("clip-label");
-  }
-
-  // 4. Resources & checkpoints tables
-  const { gpu, actor_params } = dobotmimic;
-  const costRows = [
-    ["训练耗时（h）", trainingHours(selected.wall), trainingHours(sonic.timed_seconds)],
-    ["总算力开销（GPU·h）", trainingHours(selected.wall), fmt(sonicGpuHours, 0)],
-    ["使用 GPU 数", "1 张", fmt(sonic.gpus, 0) + " 张"],
-    ["单卡并行环境数", "4,096", fmt(sonic.envs_per_gpu, 0)],
-    ["仿真控制步", fmt(selected.transitions / 1e8, 2) + " 亿", fmt(sonic.transitions / 1e8, 2) + " 亿"],
-    ["峰值显存", fmt(gpu.gpu_peak_used_mib / 1024, 2) + " GiB", "—"],
-    ["G1 推理参数量", fmt(actor_params / 1e6, 2) + " M", fmt(sonic.actor_params / 1e6, 2) + " M"],
-  ];
-  for (const [label, dobotVal, sonicVal] of costRows) {
-    addRow("sonic-resources", label, [
-      { html: dobotVal, className: "n dobot-col" },
-      { html: sonicVal, className: "n sonic-col" },
-    ]);
-  }
-
-  for (const record of [baseline, ...checkpoints]) {
-    const isSonic = record === baseline;
-    const title = isSonic ? "SONIC 发布权重" : `DobotMimic · ${record.updates / 1000}k`;
-    const hours = isSonic ? sonicHours : record.wall / 3600;
-    const gpuHours = isSonic ? sonicGpuHours : record.wall / 3600;
-    const transitions = isSonic ? sonic.transitions : record.transitions;
-    const rmse = jointRmse(record);
-    const row = addRow("sonic-milestones", title, [
-      { html: fmt(hours, 2), sort: hours, className: "n" },
-      { html: isSonic ? fmt(gpuHours, 0) : fmt(gpuHours, 3), sort: gpuHours, className: "n" },
-      { html: fmt(transitions, 0), sort: transitions, className: "n" },
-      { html: fmt(rmse, 4), sort: rmse, className: "n" },
-    ]);
-    if (row) {
-      row.firstElementChild.className = isSonic ? "sonic-col" : "dobot-col";
-      if (!isSonic && record === selected) row.classList.add("ours");
-    }
-  }
-
-  const firstLower = checkpoints.find((r) => jointRmse(r) < jointRmse(baseline));
-  const bestCkpt = checkpoints.reduce((a, b) => (jointRmse(a) <= jointRmse(b) ? a : b));
-  setTxt(
-    "sonic-convergence-line",
-    (firstLower ? `${fmt(firstLower.wall / 3600, 3)} GPU·h（${firstLower.updates / 1000}k）检查点已低于 SONIC 发布权重误差；` : "") +
-      `所测检查点中 ${bestCkpt.updates / 1000}k 的整段 Joint RMSE 最低（${fmt(jointRmse(bestCkpt), 4)} rad）。`
-  );
-
-  // 5. Render replay cards if container exists and is empty
-  const replayGrid = byId("sonic-replay-grid");
-  if (replayGrid && replays?.length && !replayGrid.children.length) {
-    for (const item of replays) {
-      const fig = document.createElement("figure");
-      const title = document.createElement("div");
-      title.className = "action-video-title";
-      title.textContent = item.title;
-
-      const video = document.createElement("video");
-      video.controls = true;
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = "none";
-      video.width = 1280;
-      video.height = 486;
-      video.poster = item.poster;
-      video.src = item.video;
-      video.setAttribute("aria-label", item.aria);
-
-      const dl = document.createElement("dl");
-      dl.className = "sonic-replay-score";
-      dl.innerHTML = `
-        <div><dt>Root 位置 RMSE（m）</dt><dd>${item.sonic_root_rmse_m.toFixed(3)} <span aria-label="对比">→</span> <strong>${item.dobot_root_rmse_m.toFixed(3)}</strong></dd></div>
-        <div><dt>Joint RMSE（rad）</dt><dd>${item.sonic_joint_rmse_rad.toFixed(3)} <span aria-label="对比">→</span> <strong>${item.dobot_joint_rmse_rad.toFixed(3)}</strong></dd></div>
-      `;
-      fig.append(title, video, dl);
-      replayGrid.append(fig);
-    }
-  }
-
-  // 6. Interactive Scatter SVG Chart
+  // Interactive Scatter in #sonic-clip-chart
+  let selectedGroup = "";
   function positionTooltip(wrap, tip, clientX, clientY) {
     const rect = wrap.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -213,21 +233,61 @@
   function renderClipChart() {
     const host = byId("sonic-clip-chart");
     if (!host) return;
-    const group = groupSelect ? groupSelect.value : "";
-    const shown = group ? clips.filter((c) => c.group === group) : clips;
-    const betterInGroup = shown.filter((c) => errorDelta(c) < 0).length;
 
-    const status = byId("sonic-clip-status");
-    if (status) {
-      status.textContent = `${group || "全部动作"} · ${shown.length} 条轨迹：DobotMimic 误差更低 ${betterInGroup} 条，SONIC 误差更低 ${shown.length - betterInGroup} 条。`;
+    const lang = I18N.lang();
+    const shown = selectedGroup ? clips.filter((c) => c.group === selectedGroup) : clips;
+    const betterInGroup = shown.filter((c) => errorDelta(c) < 0).length;
+    const activeCat = categoryStats.find((c) => c.group === selectedGroup);
+
+    const box = document.createElement("div");
+    box.className = "sonic-chart-box";
+
+    const head = document.createElement("div");
+    head.className = "sonic-chart-head";
+
+    const title = document.createElement("h5");
+    title.className = "sonic-chart-title";
+    title.append(I18N.bi("逐轨迹 Joint RMSE 散点对照", "Per-Clip Joint RMSE Scatter"));
+
+    const select = document.createElement("select");
+    select.className = "sonic-chart-select";
+    select.setAttribute(
+      "aria-label",
+      I18N.pick("按动作类型筛选散点图", "Filter scatter plot by motion category")
+    );
+    select.add(new Option(I18N.pick("全部动作 (40)", "All motions (40)"), ""));
+    for (const cat of categoryStats) {
+      const optLabel =
+        lang === "en"
+          ? `${cat.en} (${cat.samples.length})`
+          : `${cat.group} (${cat.samples.length})`;
+      select.add(new Option(optLabel, cat.group));
     }
-    for (const row of document.querySelectorAll("#sonic-precision tbody tr")) {
-      row.classList.toggle("is-selected", row.dataset.group === group);
-    }
+    select.value = selectedGroup;
+    select.addEventListener("change", () => {
+      selectedGroup = select.value;
+      renderClipChart();
+    });
+
+    head.append(title, select);
+
+    const legend = document.createElement("div");
+    legend.className = "sonic-chart-legend";
+    legend.innerHTML = "";
+    const leg1 = document.createElement("span");
+    const dot1 = document.createElement("i");
+    dot1.className = "sonic-legend-dot";
+    leg1.append(dot1, I18N.bi("DobotMimic 误差更低（对角线下方）", "DobotMimic lower (below diagonal)"));
+
+    const leg2 = document.createElement("span");
+    const dot2 = document.createElement("i");
+    dot2.className = "sonic-legend-diamond";
+    leg2.append(dot2, I18N.bi("SONIC 误差更低（对角线上方）", "SONIC lower (above diagonal)"));
+    legend.append(leg1, leg2);
 
     const W = 500;
-    const H = 420;
-    const pad = { l: 58, r: 22, t: 18, b: 48 };
+    const H = 410;
+    const pad = { l: 58, r: 22, t: 16, b: 48 };
     const size = Math.min(W - pad.l - pad.r, H - pad.t - pad.b);
     const x0 = pad.l + (W - pad.l - pad.r - size) / 2;
     const y0 = pad.t;
@@ -241,10 +301,12 @@
       viewBox: `0 0 ${W} ${H}`,
       class: "sonic-svg",
       role: "img",
-      "aria-label": "两模型在同一轨迹上的 Joint RMSE 散点对照图",
+      "aria-label": I18N.pick(
+        "两模型在同一轨迹上的 Joint RMSE 散点对照图",
+        "Scatter comparison of per-clip Joint RMSE between SONIC and DobotMimic"
+      ),
     });
 
-    // Shaded advantage triangle below y = x
     svg.append(
       svgEl("polygon", {
         points: `${sx(0)},${sy(0)} ${sx(domainMax)},${sy(0)} ${sx(domainMax)},${sy(domainMax)}`,
@@ -252,17 +314,27 @@
       })
     );
 
-    // Gridlines and ticks
     for (let t = 0; t <= domainMax + 1e-9; t += niceStep) {
       const gx = sx(t);
       const gy = sy(t);
       svg.append(svgEl("line", { x1: gx, y1: y0, x2: gx, y2: y0 + size, stroke: "#e2eaf4", "stroke-width": 1 }));
       svg.append(svgEl("line", { x1: x0, y1: gy, x2: x0 + size, y2: gy, stroke: "#e2eaf4", "stroke-width": 1 }));
-      svg.append(svgEl("text", { x: gx, y: y0 + size + 16, "text-anchor": "middle", class: "sonic-axis-tick" }, t.toFixed(niceStep < 0.1 ? 2 : 1)));
-      svg.append(svgEl("text", { x: x0 - 8, y: gy + 4, "text-anchor": "end", class: "sonic-axis-tick" }, t.toFixed(niceStep < 0.1 ? 2 : 1)));
+      svg.append(
+        svgEl(
+          "text",
+          { x: gx, y: y0 + size + 16, "text-anchor": "middle", class: "sonic-axis-tick" },
+          t.toFixed(niceStep < 0.1 ? 2 : 1)
+        )
+      );
+      svg.append(
+        svgEl(
+          "text",
+          { x: x0 - 8, y: gy + 4, "text-anchor": "end", class: "sonic-axis-tick" },
+          t.toFixed(niceStep < 0.1 ? 2 : 1)
+        )
+      );
     }
 
-    // Axes border & y=x parity line
     svg.append(svgEl("rect", { x: x0, y: y0, width: size, height: size, fill: "none", stroke: "#cbd7e8", "stroke-width": 1 }));
     svg.append(
       svgEl("line", {
@@ -276,9 +348,12 @@
       })
     );
 
-    // Axis titles & region label
     svg.append(
-      svgEl("text", { x: x0 + size / 2, y: y0 + size + 38, "text-anchor": "middle", class: "sonic-axis-label" }, "SONIC Joint RMSE（rad）")
+      svgEl(
+        "text",
+        { x: x0 + size / 2, y: y0 + size + 38, "text-anchor": "middle", class: "sonic-axis-label" },
+        I18N.pick("SONIC Joint RMSE（rad）", "SONIC Joint RMSE (rad)")
+      )
     );
     svg.append(
       svgEl(
@@ -290,11 +365,15 @@
           transform: `rotate(-90 ${x0 - 42} ${y0 + size / 2})`,
           class: "sonic-axis-label",
         },
-        "DobotMimic Joint RMSE（rad）"
+        I18N.pick("DobotMimic Joint RMSE（rad）", "DobotMimic Joint RMSE (rad)")
       )
     );
     svg.append(
-      svgEl("text", { x: x0 + size - 10, y: y0 + size - 12, "text-anchor": "end", class: "sonic-region-label" }, "DobotMimic 误差更低区")
+      svgEl(
+        "text",
+        { x: x0 + size - 10, y: y0 + size - 12, "text-anchor": "end", class: "sonic-region-label" },
+        I18N.pick("DobotMimic 误差更低区", "DobotMimic lower error")
+      )
     );
 
     const wrap = document.createElement("div");
@@ -306,12 +385,15 @@
     const showTip = (clip, clientX, clientY) => {
       const delta = errorDelta(clip);
       const rel = delta / sonicError(clip);
+      const catName = lang === "en" ? groupEn(clip.group, clip) : clip.group;
+      const cls = delta < 0 ? "stat-good" : "stat-bad";
+      const verb = delta < 0 ? I18N.pick("降低", "lower by") : I18N.pick("升高", "higher by");
       tip.innerHTML = `
         <strong>${clip.clip}</strong>
-        <span>${clip.group} · ${fmt(clip.seconds, 1)} s</span>
+        <span>${catName} · ${fmt(clip.seconds, 1)} s</span>
         <span>SONIC: ${fmt(sonicError(clip), 4)} rad</span>
         <span>DobotMimic: ${fmt(dobotError(clip), 4)} rad</span>
-        <span class="${delta < 0 ? "sonic-improvement" : "sonic-regression"}">${delta < 0 ? "降低" : "升高"} ${fmt(Math.abs(delta), 4)} rad (${fmt(Math.abs(rel) * 100, 1)}%)</span>
+        <span class="${cls}">${verb} ${fmt(Math.abs(delta), 4)} rad (${fmt(Math.abs(rel) * 100, 1)}%)</span>
       `;
       tip.hidden = false;
       positionTooltip(wrap, tip, clientX, clientY);
@@ -324,6 +406,9 @@
       const cx = sx(sonicError(clip));
       const cy = sy(dobotError(clip));
       const isBetter = errorDelta(clip) < 0;
+      const catName = lang === "en" ? groupEn(clip.group, clip) : clip.group;
+      const ariaLabel = `${clip.clip} (${catName}), SONIC ${fmt(sonicError(clip), 4)}, DobotMimic ${fmt(dobotError(clip), 4)}`;
+
       const point = isBetter
         ? svgEl("circle", {
             cx,
@@ -335,17 +420,17 @@
             "stroke-width": 1.2,
             class: "sonic-pt",
             tabindex: "0",
-            "aria-label": `${clip.clip} (${clip.group})，SONIC ${fmt(sonicError(clip), 4)}，DobotMimic ${fmt(dobotError(clip), 4)}`,
+            "aria-label": ariaLabel,
           })
         : svgEl("polygon", {
             points: `${cx},${cy - 6.5} ${cx + 6.5},${cy} ${cx},${cy + 6.5} ${cx - 6.5},${cy}`,
-            fill: "#b84a32",
+            fill: "#946127",
             "fill-opacity": 0.94,
             stroke: "#ffffff",
             "stroke-width": 1.2,
             class: "sonic-pt",
             tabindex: "0",
-            "aria-label": `${clip.clip} (${clip.group})，SONIC ${fmt(sonicError(clip), 4)}，DobotMimic ${fmt(dobotError(clip), 4)}`,
+            "aria-label": ariaLabel,
           });
 
       point.addEventListener("mouseenter", (e) => showTip(clip, e.clientX, e.clientY));
@@ -359,14 +444,285 @@
       svg.append(point);
     }
 
+    const status = document.createElement("p");
+    status.className = "sonic-chart-status";
+    status.setAttribute("role", "status");
+    const zhGroup = activeCat ? activeCat.group : "全部动作";
+    const enGroup = activeCat ? activeCat.en : "All motions";
+    status.append(
+      I18N.bi(
+        `${zhGroup} · ${shown.length} 条轨迹：DobotMimic 误差更低 ${betterInGroup} 条，SONIC 误差更低 ${shown.length - betterInGroup} 条。`,
+        `${enGroup} · ${shown.length} clips: DobotMimic lower on ${betterInGroup}, SONIC lower on ${shown.length - betterInGroup}.`
+      )
+    );
+
     wrap.append(svg, tip);
-    host.replaceChildren(wrap);
+    box.append(head, legend, wrap, status);
+    host.replaceChildren(box);
   }
 
-  // 7. Interactive Convergence SVG Chart (checkpoints vs. full budget)
-  function renderNodeChart(showFull = false) {
+  // 3. Card 2 (#sonic-replays): delta figure + 7-col table
+  if (replays?.length) {
+    if (typeof window.renderDeltaFigure === "function") {
+      window.renderDeltaFigure("#sonic-replays-figure", {
+        ariaLabel: "4 段 Dobot Lumo 配对回放的 Root 位置与 Joint RMSE 相对变化",
+        ariaLabel_en: "Root position and Joint RMSE relative change across 4 Dobot Lumo paired replays",
+        metrics: [
+          {
+            key: "root_pos",
+            label: { zh: "Root 位置 RMSE", en: "Root Position RMSE" },
+            pattern: "stripe-fwd",
+          },
+          {
+            key: "joint_rmse",
+            label: { zh: "Joint RMSE", en: "Joint RMSE" },
+            pattern: "solid",
+          },
+        ],
+        groups: replays.map((r) => ({
+          label: { zh: r.title, en: replayEn(r) },
+          bars: [
+            { metric: "root_pos", value: ((r.dobot_root_rmse_m - r.sonic_root_rmse_m) / r.sonic_root_rmse_m) * 100 },
+            { metric: "joint_rmse", value: ((r.dobot_joint_rmse_rad - r.sonic_joint_rmse_rad) / r.sonic_joint_rmse_rad) * 100 },
+          ],
+        })),
+      });
+    }
+
+    const replayBody = byId("sonic-replays-table")?.tBodies[0];
+    if (replayBody) {
+      const frag = document.createDocumentFragment();
+      for (const r of replays) {
+        const rootRel = (r.dobot_root_rmse_m - r.sonic_root_rmse_m) / r.sonic_root_rmse_m;
+        const jointRel = (r.dobot_joint_rmse_rad - r.sonic_joint_rmse_rad) / r.sonic_joint_rmse_rad;
+        const row = document.createElement("tr");
+        row.append(
+          makeCell(I18N.bi(r.title, replayEn(r)), { isHeader: true }),
+          makeCell(r.sonic_root_rmse_m.toFixed(3), { className: "n sonic-col", sortValue: r.sonic_root_rmse_m }),
+          makeCell(r.dobot_root_rmse_m.toFixed(3), { className: "n dobot-col", sortValue: r.dobot_root_rmse_m }),
+          makeCell(deltaSpan(rootRel, 1), { className: "n", sortValue: rootRel * 100 }),
+          makeCell(r.sonic_joint_rmse_rad.toFixed(3), { className: "n sonic-col", sortValue: r.sonic_joint_rmse_rad }),
+          makeCell(r.dobot_joint_rmse_rad.toFixed(3), { className: "n dobot-col", sortValue: r.dobot_joint_rmse_rad }),
+          makeCell(deltaSpan(jointRel, 1), { className: "n", sortValue: jointRel * 100 })
+        );
+        frag.append(row);
+      }
+      replayBody.replaceChildren(frag);
+    }
+  }
+
+  // 4. Card 3 (#sonic-budget): delta figure + resources table + milestones table + convergence chart
+  const timeRelPct = ((dobotHours - sonicHours) / sonicHours) * 100;
+  const gpuhRelPct = ((dobotHours - sonicGpuHours) / sonicGpuHours) * 100;
+  const stepsRelPct = ((selected.transitions - sonic.transitions) / sonic.transitions) * 100;
+  const paramsRelPct = ((dobotmimic.actor_params - sonic.actor_params) / sonic.actor_params) * 100;
+
+  if (typeof window.renderDeltaFigure === "function") {
+    window.renderDeltaFigure("#sonic-budget-figure", {
+      ariaLabel: "DobotMimic 相对于 SONIC 的训练耗时、GPU·h、仿真控制步与 Actor 参数量相对变化",
+      ariaLabel_en: "Relative change in training time, GPU·h, sim control steps, and actor parameters (DobotMimic vs. SONIC)",
+      metrics: [
+        {
+          key: "budget",
+          label: { zh: "DobotMimic 相对 SONIC", en: "DobotMimic vs. SONIC" },
+          pattern: "solid",
+        },
+      ],
+      groups: [
+        {
+          label: { zh: "训练耗时", en: "Training time" },
+          bars: [{ metric: "budget", value: timeRelPct }],
+        },
+        {
+          label: { zh: "算力开销 (GPU·h)", en: "Compute (GPU·h)" },
+          bars: [{ metric: "budget", value: gpuhRelPct }],
+        },
+        {
+          label: { zh: "仿真控制步", en: "Sim control steps" },
+          bars: [{ metric: "budget", value: stepsRelPct }],
+        },
+        {
+          label: { zh: "Actor 参数量", en: "Actor params" },
+          bars: [{ metric: "budget", value: paramsRelPct }],
+        },
+      ],
+    });
+  }
+
+  const resourcesBody = byId("sonic-resources")?.tBodies[0];
+  if (resourcesBody) {
+    const { gpu, actor_params } = dobotmimic;
+    const costRows = [
+      {
+        zh: "训练耗时（h）",
+        en: "Training time (h)",
+        dobot: I18N.bi(trainingHours(selected.wall), trainingHours(selected.wall)),
+        sonic: I18N.bi(trainingHours(sonic.timed_seconds), trainingHours(sonic.timed_seconds)),
+        dobotSort: selected.wall / 3600,
+        sonicSort: sonic.timed_seconds / 3600,
+      },
+      {
+        zh: "总算力开销（GPU·h）",
+        en: "Total compute (GPU·h)",
+        dobot: I18N.bi(trainingHours(selected.wall), trainingHours(selected.wall)),
+        sonic: I18N.bi(fmt(sonicGpuHours, 0), fmt(sonicGpuHours, 0)),
+        dobotSort: selected.wall / 3600,
+        sonicSort: sonicGpuHours,
+      },
+      {
+        zh: "使用 GPU 数",
+        en: "GPUs used",
+        dobot: I18N.bi("1 张", "1"),
+        sonic: I18N.bi(`${fmt(sonic.gpus, 0)} 张`, fmt(sonic.gpus, 0)),
+        dobotSort: 1,
+        sonicSort: sonic.gpus,
+      },
+      {
+        zh: "单卡并行环境数",
+        en: "Parallel envs / GPU",
+        dobot: I18N.bi("4,096", "4,096"),
+        sonic: I18N.bi(fmt(sonic.envs_per_gpu, 0), fmt(sonic.envs_per_gpu, 0)),
+        dobotSort: 4096,
+        sonicSort: sonic.envs_per_gpu,
+      },
+      {
+        zh: "仿真控制步",
+        en: "Sim control steps",
+        dobot: I18N.bi(`${fmt(selected.transitions / 1e8, 2)} 亿`, `${fmt(selected.transitions / 1e6, 1)}M`),
+        sonic: I18N.bi(`${fmt(sonic.transitions / 1e8, 2)} 亿`, `${fmt(sonic.transitions / 1e9, 2)}B`),
+        dobotSort: selected.transitions,
+        sonicSort: sonic.transitions,
+      },
+      {
+        zh: "峰值显存",
+        en: "Peak VRAM",
+        dobot: I18N.bi(`${fmt(gpu.gpu_peak_used_mib / 1024, 2)} GiB`, `${fmt(gpu.gpu_peak_used_mib / 1024, 2)} GiB`),
+        sonic: I18N.bi("—", "—"),
+        dobotSort: gpu.gpu_peak_used_mib / 1024,
+        sonicSort: "",
+      },
+      {
+        zh: "G1 推理参数量",
+        en: "G1 actor params",
+        dobot: I18N.bi(`${fmt(actor_params / 1e6, 2)} M`, `${fmt(actor_params / 1e6, 2)} M`),
+        sonic: I18N.bi(`${fmt(sonic.actor_params / 1e6, 2)} M`, `${fmt(sonic.actor_params / 1e6, 2)} M`),
+        dobotSort: actor_params,
+        sonicSort: sonic.actor_params,
+      },
+    ];
+
+    const frag = document.createDocumentFragment();
+    for (const item of costRows) {
+      const row = document.createElement("tr");
+      row.append(
+        makeCell(I18N.bi(item.zh, item.en), { isHeader: true }),
+        makeCell(item.dobot, { className: "n dobot-col", sortValue: item.dobotSort }),
+        makeCell(item.sonic, { className: "n sonic-col", sortValue: item.sonicSort })
+      );
+      frag.append(row);
+    }
+    resourcesBody.replaceChildren(frag);
+  }
+
+  const milestonesBody = byId("sonic-milestones")?.tBodies[0];
+  if (milestonesBody) {
+    const frag = document.createDocumentFragment();
+    for (const record of [baseline, ...checkpoints]) {
+      const isSonic = record === baseline;
+      const labelNode = isSonic
+        ? I18N.bi("SONIC 发布权重", "SONIC Release")
+        : document.createTextNode(`DobotMimic · ${record.updates / 1000}k`);
+      const hours = isSonic ? sonicHours : record.wall / 3600;
+      const gpuHours = isSonic ? sonicGpuHours : record.wall / 3600;
+      const transitions = isSonic ? sonic.transitions : record.transitions;
+      const rmse = jointRmse(record);
+
+      const row = document.createElement("tr");
+      if (!isSonic && record === selected) row.classList.add("ours");
+      row.append(
+        makeCell(labelNode, {
+          className: isSonic ? "sonic-col" : "dobot-col",
+          isHeader: true,
+        }),
+        makeCell(fmt(hours, 2), { className: "n", sortValue: hours }),
+        makeCell(isSonic ? fmt(gpuHours, 0) : fmt(gpuHours, 3), { className: "n", sortValue: gpuHours }),
+        makeCell(fmt(transitions, 0), { className: "n", sortValue: transitions }),
+        makeCell(fmt(rmse, 4), { className: "n", sortValue: rmse })
+      );
+      frag.append(row);
+    }
+    milestonesBody.replaceChildren(frag);
+  }
+
+  // Interactive Convergence Chart in #sonic-node-chart
+  let showFullBudget = false;
+  const firstLower = checkpoints.find((r) => jointRmse(r) < jointRmse(baseline));
+  const bestCkpt = checkpoints.reduce((a, b) => (jointRmse(a) <= jointRmse(b) ? a : b));
+
+  function renderNodeChart() {
     const host = byId("sonic-node-chart");
     if (!host) return;
+
+    const showFull = showFullBudget;
+    const box = document.createElement("div");
+    box.className = "sonic-chart-box";
+
+    const head = document.createElement("div");
+    head.className = "sonic-chart-head";
+
+    const title = document.createElement("h5");
+    title.className = "sonic-chart-title";
+    title.append(I18N.bi("Joint RMSE 随训练预算变化", "Joint RMSE vs. Training Budget"));
+
+    const segmented = document.createElement("div");
+    segmented.className = "sonic-chart-segmented";
+    segmented.setAttribute("role", "group");
+    segmented.setAttribute("aria-label", I18N.pick("训练预算图范围", "Training budget chart scale"));
+
+    const btnFocus = document.createElement("button");
+    btnFocus.type = "button";
+    btnFocus.dataset.sonicBudget = "focus";
+    btnFocus.setAttribute("aria-pressed", String(!showFull));
+    btnFocus.append(I18N.bi("检查点", "Checkpoints"));
+
+    const btnFull = document.createElement("button");
+    btnFull.type = "button";
+    btnFull.dataset.sonicBudget = "full";
+    btnFull.setAttribute("aria-pressed", String(showFull));
+    btnFull.append(I18N.bi("全预算", "Full Budget"));
+
+    btnFocus.addEventListener("click", () => {
+      if (!showFullBudget) return;
+      showFullBudget = false;
+      renderNodeChart();
+    });
+    btnFull.addEventListener("click", () => {
+      if (showFullBudget) return;
+      showFullBudget = true;
+      renderNodeChart();
+    });
+
+    segmented.append(btnFocus, btnFull);
+    head.append(title, segmented);
+
+    const legend = document.createElement("div");
+    legend.className = "sonic-chart-legend";
+    const leg1 = document.createElement("span");
+    const dot = document.createElement("i");
+    dot.className = "sonic-legend-dot";
+    leg1.append(dot, I18N.bi("DobotMimic 检查点", "DobotMimic checkpoints"));
+
+    const leg2 = document.createElement("span");
+    const dash = document.createElement("i");
+    dash.className = "sonic-legend-dash";
+    leg2.append(
+      dash,
+      I18N.bi(
+        `SONIC 发布权重（${fmt(jointRmse(baseline), 4)} rad）`,
+        `SONIC release (${fmt(jointRmse(baseline), 4)} rad)`
+      )
+    );
+    legend.append(leg1, leg2);
 
     const W = 540;
     const H = 360;
@@ -391,17 +747,17 @@
       viewBox: `0 0 ${W} ${H}`,
       class: "sonic-svg",
       role: "img",
-      "aria-label": showFull ? "全预算尺度对数坐标收敛图" : "DobotMimic 检查点收敛图",
+      "aria-label": showFull
+        ? I18N.pick("全预算尺度对数坐标收敛图", "Full-budget log-scale convergence plot")
+        : I18N.pick("DobotMimic 检查点收敛图", "DobotMimic checkpoint convergence plot"),
     });
 
-    // Horizontal Y grid
     for (let y = 0.1; y <= maxY + 1e-9; y += 0.05) {
       const py = sy(y);
       svg.append(svgEl("line", { x1: pad.l, y1: py, x2: pad.l + pw, y2: py, stroke: "#e2eaf4", "stroke-width": 1 }));
       svg.append(svgEl("text", { x: pad.l - 8, y: py + 4, "text-anchor": "end", class: "sonic-axis-tick" }, y.toFixed(2)));
     }
 
-    // Vertical X grid
     const xTicks = showFull ? [0.1, 1, 10, 100, 1000, 10000] : [0, 0.5, 1.0, 1.5, 2.0];
     for (const t of xTicks) {
       if (t < xMin || t > xMax) continue;
@@ -411,15 +767,13 @@
         svgEl(
           "text",
           { x: px, y: pad.t + ph + 17, "text-anchor": "middle", class: "sonic-axis-tick" },
-          showFull ? (t < 1 ? String(t) : t.toLocaleString("zh-CN")) : t.toFixed(1)
+          showFull ? (t < 1 ? String(t) : t.toLocaleString("en-US")) : t.toFixed(1)
         )
       );
     }
 
-    // Plot border
     svg.append(svgEl("rect", { x: pad.l, y: pad.t, width: pw, height: ph, fill: "none", stroke: "#cbd7e8", "stroke-width": 1 }));
 
-    // SONIC reference horizontal dashed line
     const refPy = sy(refY);
     svg.append(
       svgEl("line", {
@@ -436,7 +790,7 @@
       svgEl(
         "text",
         { x: pad.l + (showFull ? 8 : pw - 8), y: refPy - 6, "text-anchor": showFull ? "start" : "end", class: "sonic-ref-label" },
-        `SONIC 发布权重 · ${fmt(refY, 4)} rad`
+        I18N.pick(`SONIC 发布权重 · ${fmt(refY, 4)} rad`, `SONIC Release · ${fmt(refY, 4)} rad`)
       )
     );
 
@@ -462,7 +816,6 @@
       );
     }
 
-    // DobotMimic line path
     const pts = checkpoints.map((r) => `${sx(r.wall / 3600)},${sy(jointRmse(r))}`).join(" ");
     svg.append(
       svgEl("polyline", {
@@ -481,12 +834,13 @@
     tip.className = "sonic-tooltip";
     tip.hidden = true;
 
-    const showTip = (title, gpuh, rmse, trans, clientX, clientY) => {
+    const showTip = (label, gpuh, rmse, trans, clientX, clientY) => {
+      const stepsLabel = I18N.lang() === "en" ? `${fmt(trans / 1e6, 1)}M` : `${fmt(trans / 1e8, 2)} 亿`;
       tip.innerHTML = `
-        <strong>${title}</strong>
-        <span>算力开销: ${gpuh} GPU·h</span>
+        <strong>${label}</strong>
+        <span>${I18N.pick("算力开销", "Compute")}: ${gpuh} GPU·h</span>
         <span>Joint RMSE: ${fmt(rmse, 4)} rad</span>
-        <span>仿真控制步: ${fmt(trans / 1e8, 2)} 亿</span>
+        <span>${I18N.pick("仿真控制步", "Sim steps")}: ${stepsLabel}</span>
       `;
       tip.hidden = false;
       positionTooltip(wrap, tip, clientX, clientY);
@@ -500,7 +854,7 @@
       const cx = sx(r.wall / 3600);
       const cy = sy(jointRmse(r));
       const isLast = r === selected;
-      const dot = svgEl("circle", {
+      const dotEl = svgEl("circle", {
         cx,
         cy,
         r: isLast ? 6.5 : 5,
@@ -509,18 +863,18 @@
         "stroke-width": 1.5,
         class: "sonic-pt",
         tabindex: "0",
-        "aria-label": `DobotMimic ${r.updates / 1000}k，${fmt(r.wall / 3600, 3)} GPU·h，Joint RMSE ${fmt(jointRmse(r), 4)} rad`,
+        "aria-label": `DobotMimic ${r.updates / 1000}k, ${fmt(r.wall / 3600, 3)} GPU·h, Joint RMSE ${fmt(jointRmse(r), 4)} rad`,
       });
-      dot.addEventListener("mouseenter", (e) =>
+      dotEl.addEventListener("mouseenter", (e) =>
         showTip(`DobotMimic · ${r.updates / 1000}k`, fmt(r.wall / 3600, 3), jointRmse(r), r.transitions, e.clientX, e.clientY)
       );
-      dot.addEventListener("mouseleave", hideTip);
-      dot.addEventListener("focus", () => {
-        const rect = dot.getBoundingClientRect();
+      dotEl.addEventListener("mouseleave", hideTip);
+      dotEl.addEventListener("focus", () => {
+        const rect = dotEl.getBoundingClientRect();
         showTip(`DobotMimic · ${r.updates / 1000}k`, fmt(r.wall / 3600, 3), jointRmse(r), r.transitions, rect.left + rect.width / 2, rect.top);
       });
-      dot.addEventListener("blur", hideTip);
-      svg.append(dot);
+      dotEl.addEventListener("blur", hideTip);
+      svg.append(dotEl);
 
       if (!showFull || [1000, 20000].includes(r.updates)) {
         const [ox, oy] = labelPos[r.updates] || [0, -12];
@@ -537,6 +891,7 @@
     if (showFull) {
       const bx = sx(sonicGpuHours);
       const by = refPy;
+      const sonicLabel = I18N.pick("SONIC 发布权重", "SONIC Release");
       const diamond = svgEl("polygon", {
         points: `${bx},${by - 7.5} ${bx + 7.5},${by} ${bx},${by + 7.5} ${bx - 7.5},${by}`,
         fill: "#946127",
@@ -544,15 +899,15 @@
         "stroke-width": 1.5,
         class: "sonic-pt",
         tabindex: "0",
-        "aria-label": `SONIC 发布权重，${fmt(sonicGpuHours, 0)} GPU·h，Joint RMSE ${fmt(refY, 4)} rad`,
+        "aria-label": `${sonicLabel}, ${fmt(sonicGpuHours, 0)} GPU·h, Joint RMSE ${fmt(refY, 4)} rad`,
       });
       diamond.addEventListener("mouseenter", (e) =>
-        showTip("SONIC 发布权重", fmt(sonicGpuHours, 0), refY, sonic.transitions, e.clientX, e.clientY)
+        showTip(sonicLabel, fmt(sonicGpuHours, 0), refY, sonic.transitions, e.clientX, e.clientY)
       );
       diamond.addEventListener("mouseleave", hideTip);
       diamond.addEventListener("focus", () => {
         const rect = diamond.getBoundingClientRect();
-        showTip("SONIC 发布权重", fmt(sonicGpuHours, 0), refY, sonic.transitions, rect.left + rect.width / 2, rect.top);
+        showTip(sonicLabel, fmt(sonicGpuHours, 0), refY, sonic.transitions, rect.left + rect.width / 2, rect.top);
       });
       diamond.addEventListener("blur", hideTip);
       svg.append(diamond);
@@ -562,7 +917,9 @@
       svgEl(
         "text",
         { x: pad.l + pw / 2, y: pad.t + ph + 39, "text-anchor": "middle", class: "sonic-axis-label" },
-        showFull ? "已用 GPU·h（对数坐标）" : "已用 GPU·h（线性）"
+        showFull
+          ? I18N.pick("已用 GPU·h（对数坐标）", "Compute spent (GPU·h, log scale)")
+          : I18N.pick("已用 GPU·h（线性）", "Compute spent (GPU·h, linear)")
       )
     );
     svg.append(
@@ -575,48 +932,32 @@
           transform: `rotate(-90 16 ${pad.t + ph / 2})`,
           class: "sonic-axis-label",
         },
-        "整段 Joint RMSE（rad）"
+        I18N.pick("整段 Joint RMSE（rad）", "Full-Clip Joint RMSE (rad)")
       )
     );
 
+    const status = document.createElement("p");
+    status.className = "sonic-chart-status";
+    const zhNote =
+      (firstLower
+        ? `${fmt(firstLower.wall / 3600, 3)} GPU·h（${firstLower.updates / 1000}k）检查点已低于 SONIC 发布权重误差；`
+        : "") + `所测检查点中 ${bestCkpt.updates / 1000}k 的整段 Joint RMSE 最低（${fmt(jointRmse(bestCkpt), 4)} rad）。`;
+    const enNote =
+      (firstLower
+        ? `By ${fmt(firstLower.wall / 3600, 3)} GPU·h (${firstLower.updates / 1000}k), DobotMimic already beats SONIC release; `
+        : "") + `${bestCkpt.updates / 1000}k achieves the lowest full-clip Joint RMSE (${fmt(jointRmse(bestCkpt), 4)} rad).`;
+    status.append(I18N.bi(zhNote, enNote));
+
     wrap.append(svg, tip);
-    host.replaceChildren(wrap);
-  }
-
-  // Event bindings
-  if (groupSelect) {
-    groupSelect.addEventListener("change", renderClipChart);
-  }
-  const precisionTable = byId("sonic-precision");
-  if (precisionTable && groupSelect) {
-    const activateRow = (row) => {
-      if (!row || !("group" in row.dataset)) return;
-      groupSelect.value = row.dataset.group;
-      renderClipChart();
-    };
-    precisionTable.addEventListener("click", (e) => activateRow(e.target.closest("tbody tr")));
-    precisionTable.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        const row = e.target.closest("tbody tr");
-        if (row && "group" in row.dataset) {
-          e.preventDefault();
-          activateRow(row);
-        }
-      }
-    });
-  }
-
-  const budgetButtons = [...document.querySelectorAll("[data-sonic-budget]")];
-  for (const button of budgetButtons) {
-    button.addEventListener("click", () => {
-      if (button.getAttribute("aria-pressed") === "true") return;
-      for (const option of budgetButtons) {
-        option.setAttribute("aria-pressed", String(option === button));
-      }
-      renderNodeChart(button.dataset.sonicBudget === "full");
-    });
+    box.append(head, legend, wrap, status);
+    host.replaceChildren(box);
   }
 
   renderClipChart();
-  renderNodeChart(false);
+  renderNodeChart();
+
+  document.addEventListener("langchange", () => {
+    renderClipChart();
+    renderNodeChart();
+  });
 })();
