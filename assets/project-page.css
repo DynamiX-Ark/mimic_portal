@@ -3,3 +3,351 @@ html[data-ui-lang="zh"] body [lang="en"],
 html[data-ui-lang="en"] body [lang="zh-CN"] {
   display: none !important;
 }
+
+/* Preserve position: sticky while preventing accidental horizontal page overflow. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+main,
+header,
+section,
+article,
+figure,
+details,
+.scroll,
+.framework-figure {
+  min-width: 0;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+/* Hero & Teaser Showcase */
+header#top {
+  text-align: center;
+  padding: clamp(32px, 4.5vw, 56px) 20px 36px;
+}
+
+header#top .tagline {
+  margin-inline: auto;
+  max-width: 72ch;
+}
+
+.hero-teaser {
+  max-width: 1000px;
+  margin: 26px auto 0;
+  border: 1px solid #cddcf2;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(17, 38, 74, .08);
+}
+
+.hero-teaser video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1920 / 486;
+  background: #e9eff8;
+}
+
+.hero-teaser-caption {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid #e1eaf6;
+  background: #f8fbff;
+  color: var(--mute);
+  font-size: .84rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Highlights / TL;DR */
+#highlights {
+  margin-top: 28px;
+}
+
+#highlights h2 {
+  margin-top: 12px;
+}
+
+.tldr-callout {
+  margin: 14px 0 20px;
+  padding: 15px 18px;
+  border: 1px solid #cbdcf7;
+  border-left: 4px solid var(--brand-blue);
+  border-radius: 10px;
+  background: #f5f9ff;
+  color: var(--ink);
+  font-size: .98rem;
+  line-height: 1.72;
+}
+
+.tldr-callout strong {
+  color: var(--brand-blue);
+}
+
+#highlights .hero-highlights {
+  margin-top: 0;
+}
+
+/* Condensed Method: Dataset & Framework */
+#method .dataset-flow {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 12px;
+}
+
+#method .dataset-flow article {
+  padding: 14px 15px;
+}
+
+#method .dataset-count {
+  font-size: 1.32rem;
+}
+
+#method .dataset-flow p {
+  font-size: .86rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  #method .dataset-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  #method .dataset-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.method-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 14px 0;
+}
+
+.method-figure-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.method-figure-card h4 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: #20395f;
+}
+
+.method-figure-card figure {
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .method-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+details.method-detail {
+  margin: 14px 0 18px;
+  border-top: 0;
+  padding-top: 0;
+}
+
+details.method-detail > summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: 11px 14px;
+  border: 1px solid #c9daf3;
+  border-radius: 8px;
+  background: #f4f8ff;
+  color: var(--brand-blue);
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.method-detail > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.method-detail > summary::marker {
+  content: "";
+}
+
+details.method-detail > summary::before {
+  content: "▸";
+  flex: 0 0 auto;
+}
+
+details.method-detail[open] > summary::before {
+  content: "▾";
+}
+
+details.method-detail > summary:hover {
+  background: #e9f1ff;
+}
+
+details.method-detail .ablation-toggle-hint {
+  margin-left: auto;
+  font-size: .88rem;
+}
+
+details.method-detail .when-open { display: none; }
+details.method-detail[open] .when-open { display: inline; }
+details.method-detail[open] .when-closed { display: none; }
+
+details.method-detail > .scroll,
+details.method-detail > p {
+  margin-top: 10px;
+}
+
+/* Results & SONIC Summary + Cards */
+.comparison-summary .method-sonic {
+  color: var(--sonic);
+}
+
+.comparison-summary-row--sonic sup {
+  font-size: .72em;
+  color: var(--mute);
+  margin-inline-start: 2px;
+}
+
+@media (max-width: 680px) {
+  .comparison-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    white-space: normal;
+  }
+  .comparison-summary-row > * {
+    padding: 11px 14px;
+  }
+  .comparison-summary-row > * + * {
+    border-left: 0;
+    border-top: 1px solid #cbdcf7;
+  }
+}
+
+#sonic-comparison {
+  margin-top: 38px;
+  padding-top: 18px;
+  border-top: 1px solid #dce6f5;
+  font-size: 1.28rem;
+  color: #15366c;
+}
+
+.comparison-study {
+  margin: 26px 0 34px;
+  padding-top: 18px;
+  border-top: 1px solid #dddfe5;
+}
+
+.comparison-study h4 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: #20395f;
+  border-left: 3px solid var(--brand-blue);
+  padding-left: 10px;
+}
+
+.comparison-study h4 small {
+  font-weight: 500;
+  color: var(--mute);
+}
+
+/* Protocol details inside #results, matching 固定评测的通过条件 */
+#sonic-protocol {
+  margin-top: 18px;
+  padding-top: 12px;
+}
+
+#sonic-protocol summary {
+  color: var(--brand-blue);
+}
+
+.sonic-protocol-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 22px;
+  margin: 12px 0;
+}
+
+.sonic-protocol-grid dt {
+  font-weight: 700;
+  color: #183b73;
+  font-size: .9rem;
+}
+
+.sonic-protocol-grid dd {
+  margin: 3px 0 0;
+  color: #465a75;
+  font-size: .86rem;
+  line-height: 1.62;
+}
+
+.sonic-source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.sonic-source-chips a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid #cad9f0;
+  border-radius: 6px;
+  background: #f8fbff;
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sonic-source-chips a:hover {
+  background: #e9f1ff;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .sonic-protocol-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* SONIC paired replay videos inside #videos */
+#videos-sonic-heading {
+  margin-top: 32px;
+}
+
+.sonic-replay-videos figure {
+  border: 1px solid #d7e3f4;
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  background: #fbfdff;
+}
+
+.sonic-replay-videos figcaption {
+  margin-top: 8px;
+  font-size: .84rem;
+  color: #465a75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Highlight flash when jumping from ablation explorer or experiment ref */
+@keyframes rowFlash {
+  0% { background-color: #dce9ff; }
+  100% { background-color: transparent; }
+}
+
+tr.explorer-flash {
+  animation: rowFlash 1.8s ease-out;
+}

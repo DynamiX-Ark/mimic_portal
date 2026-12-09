@@ -62,34 +62,7 @@
   nav.toc a.lab:hover { background: none; }
   nav.toc a.lab img { width: 100%; max-width: 160px; display: block; }
   html { scroll-behavior: smooth; }
-  h2[id], h3[id], header[id] { scroll-margin-top: 16px; }
-  @media (max-width: 1179px) {
-    h2[id], h3[id], header[id] { scroll-margin-top: 56px; }
-    nav.toc { position: sticky; top: 0; z-index: 10; display: flex; gap: 2px; align-items: center; overflow-x: auto;
-              white-space: nowrap; padding: 6px 10px; background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--line);
-              font-size: .85rem; scrollbar-width: none; }
-    nav.toc::-webkit-scrollbar { display: none; }
-    nav.toc a { flex: none; padding: 4px 9px; border-radius: 6px; color: var(--ink); text-decoration: none; }
-    nav.toc a.lab, nav.toc a.sub { display: none; }
-    nav.toc a.brand { font-weight: 800; }
-    nav.toc a.brand span { color: var(--red); }
-    nav.toc a.on { background: #fdecec; color: var(--red); font-weight: 600; }
-    nav.toc a.brand.on { background: none; color: var(--ink); }
-  }
-  @media (min-width: 1180px) {
-    body { padding-left: 210px; }
-    nav.toc { display: block; position: fixed; top: 0; left: 0; bottom: 0; width: 210px; overflow-y: auto;
-              padding: 28px 14px 28px 20px; border-right: 1px solid var(--line); background: #fff; font-size: .9rem; }
-    nav.toc a { display: block; padding: 5px 10px; margin: 1px 0; border-radius: 6px; color: var(--ink);
-                text-decoration: none; line-height: 1.35; }
-    nav.toc a.sub { padding-left: 24px; font-size: .84rem; color: var(--mute); }
-    nav.toc a:hover { background: var(--bg2); }
-    nav.toc a.on { background: #fdecec; color: var(--red); font-weight: 600; }
-    nav.toc a.brand { font-size: 1.25rem; font-weight: 800; margin-bottom: 12px; padding-left: 10px; }
-    nav.toc a.brand span { color: var(--red); }
-    nav.toc a.brand.on { background: none; color: var(--ink); }
-    .links a.mob { display: none; }
-  }
+  h2[id], h3[id], h4[id], section[id], header[id] { scroll-margin-top: 68px; }
 
   /* Chinese text and plots for the Dobot Lumo report. */
   body { background: #fff; }

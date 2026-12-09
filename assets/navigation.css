@@ -1,20 +1,53 @@
-/* Dobot-inspired blue and white navigation; report result colors stay independent. */
+/* Dobot-inspired blue and white sticky top navigation; report result colors stay independent. */
 nav.toc {
   --nav-blue: #0039c8;
   --nav-ink: #1e3350;
   --nav-light: #edf3ff;
   --red: var(--nav-blue);
-  background: #fff;
-  border-color: #dce5f2;
-  scrollbar-color: #b8c8e5 #fff;
-  scrollbar-gutter: stable;
-  overscroll-behavior: contain;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  width: 100%;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(10px);
+  border-top: 3px solid var(--nav-blue);
+  border-bottom: 1px solid #dce5f2;
+  box-shadow: 0 2px 12px rgba(17, 38, 74, .05);
 }
+
+.nav-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.nav-links::-webkit-scrollbar { display: none; }
+
 nav.toc a {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 7px;
   color: var(--nav-ink);
-  transition: color .15s ease, background-color .15s ease, transform .15s ease;
+  text-decoration: none;
+  font-size: .875rem;
+  font-weight: 550;
+  line-height: 1.35;
+  transition: color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-nav.toc a.sub { color: #546985; }
 nav.toc a:hover {
   color: var(--nav-blue);
   background: var(--nav-light);
@@ -25,52 +58,79 @@ nav.toc a.on {
   font-weight: 650;
   box-shadow: 0 2px 8px rgba(0, 57, 200, .18);
 }
-nav.toc a:focus-visible {
+nav.toc a:focus-visible,
+nav.toc button:focus-visible {
   outline: 2px solid var(--nav-blue);
   outline-offset: 2px;
 }
+
 nav.toc a.brand,
 nav.toc a.brand span,
 nav.toc a.brand.on {
+  padding: 4px 2px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -.025em;
   color: var(--nav-blue);
   background: transparent;
   box-shadow: none;
 }
-@media (min-width: 1180px) {
-  nav.toc {
-    border-top: 4px solid var(--nav-blue);
-    box-shadow: 1px 0 0 #e4ecf8;
+nav.toc a.brand span {
+  color: var(--nav-ink);
+}
+
+.lang-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border: 1px solid #c6d6f2;
+  border-radius: 999px;
+  background: #f5f8ff;
+  color: var(--nav-ink);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.lang-toggle:hover {
+  background: #e8f0ff;
+  border-color: var(--nav-blue);
+}
+.lang-toggle .lang-sep {
+  opacity: .45;
+  font-weight: 500;
+}
+html[data-ui-lang="zh"] .lang-toggle .lang-opt-zh,
+html[data-ui-lang="en"] .lang-toggle .lang-opt-en {
+  color: var(--nav-blue);
+}
+html[data-ui-lang="zh"] .lang-toggle .lang-opt-en,
+html[data-ui-lang="en"] .lang-toggle .lang-opt-zh {
+  opacity: .52;
+}
+
+@media (max-width: 700px) {
+  .nav-inner {
+    padding: 7px 12px;
+    gap: 8px;
+  }
+  nav.toc a {
+    padding: 4px 8px;
+    font-size: .82rem;
   }
   nav.toc a.brand {
-    padding-bottom: 16px;
-    margin-bottom: 14px;
-    border-bottom: 1px solid #dce5f2;
-    border-radius: 0;
-    letter-spacing: -.02em;
+    font-size: 1.04rem;
+  }
+  .lang-toggle {
+    padding: 4px 8px;
+    font-size: .76rem;
   }
 }
 
-/* Keep numbering separate and balance long labels instead of orphaning one glyph. */
-nav.toc a:has(.toc-number) { display: flex; gap: .45em; align-items: baseline; }
-.toc-number {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  opacity: .84;
-}
-.toc-label { min-width: 0; text-wrap: balance; word-break: normal; overflow-wrap: normal; }
-@media (min-width: 1180px) {
-  body { padding-left: 264px; }
-  nav.toc { width: 264px; }
-  nav.toc a.sub { padding-left: 18px; }
-}
-@media (max-width: 1179px) {
-  nav.toc {
-    backdrop-filter: blur(8px);
-    background: rgba(255, 255, 255, .94);
-  }
-  nav.toc a.sub:has(.toc-number) { display: none; }
-}
 @media (forced-colors: active) {
   nav.toc a.on {
     outline: 2px solid Highlight;
