@@ -103,18 +103,18 @@
 <section id="framework"><h3 id="framework-title">网络架构与训练流程</h3><p>整体框架基于 SuperMimic 的开源实现，在 Dobot Lumo 上完成机器人与数据适配，并以此开展后续消融和对比实验。框架由参考编码器、动作解码器、Critic 和可微世界模型组成。Actor 读取参考与本体历史，输出 29 维关节位置控制动作；Critic 和物理上下文用于训练。</p><h4 id="framework-modules">模块输入、输出与网络宽度</h4><figure class="framework-figure"><div class="framework-toolbar"><span>参考编码、动作解码、价值与状态预测</span><div><button type="button" data-diagram-action="out" aria-label="缩小">−</button><span data-zoom-label aria-live="polite">100%</span><button type="button" data-diagram-action="in" aria-label="放大">＋</button><button type="button" data-diagram-action="reset">复位</button><button type="button" data-diagram-action="fullscreen">全屏</button><a href="figures/framework-architecture.svg?v=flat110-20261130" download>SVG ↓</a></div></div><div class="framework-viewport"><img src="figures/framework-architecture.svg?v=flat110-20261130" width="1400" height="1160" alt="Actor、Critic、世界模型与终止头的输入输出字段、维度和层宽"></div></figure><details class="study-table method-detail"><summary><span class="ablation-summary-title"><span lang="zh-CN">模块输入输出字段与网络实现细节（6 组字段）</span><span lang="en">Module I/O Fields &amp; Architecture Details (6 Field Groups)</span></span><span class="ablation-toggle-hint" aria-hidden="true"><span class="when-closed"><span lang="zh-CN">点击展开</span><span lang="en">Expand</span></span><span class="when-open"><span lang="zh-CN">点击收起</span><span lang="en">Collapse</span></span></span></summary><div class="scroll"><table><thead><tr><th>字段</th><th>维度</th><th>组成</th></tr></thead><tbody><tr><th>参考帧</th><td>68</td><td>关节位置相对零位 29、关节速度 29、重力投影 3、机体角速度 3、航向系线速度 3、根高度 1</td></tr><tr><th>本体观测帧</th><td>93</td><td>带编码器偏置的关节位置相对零位 29、关节速度 29、机体角速度 3、重力投影 3、上一动作 29</td></tr><tr><th>当前状态特征</th><td>71</td><td>根高度 1、去航向旋转 6、航向系线速度 3、机体角速度 3、关节位置与速度各 29</td></tr><tr><th>物理上下文</th><td>33</td><td>足底摩擦 1、关节编码器偏置 29、质心偏移 3</td></tr><tr><th>Critic 根误差</th><td>4</td><td>参考航向系下根位置误差 3、航向角误差 1</td></tr><tr><th>世界模型输出</th><td>70</td><td>速度增量 35（线速度 3、角速度 3、关节速度 29）与积分后的位姿修正 35（位置 3、旋转向量 3、关节位置 29）</td></tr></tbody></table></div><p>起始 MLP 的隐藏层使用 SiLU，参考编码器末端经 tanh 得到 32 维连续潜变量，各维位于 (−1, 1)，尚未量化。后续 FSQ 消融先替换为适配量化网格的边界映射，再单独开启逐维量化。输入按字段使用固定尺度，例如关节速度除以 5、角速度除以 2。参考按帧展开，本体历史按字段展开。动作解码器的末层采用小增益初始化，再经关节动作尺度映射为 PD 目标。</p><p>动力学网络末层零初始化，初始预测按当前速度外推，再学习速度增量和积分后的位姿修正。隐藏层 LayerNorm、输入在线归一化、GELU、FSQ 等变化在后续对应模块的消融中比较。</p></details><h4 id="framework-training">真实采样与可微想象</h4><figure class="framework-figure"><div class="framework-toolbar"><span>真实采样 → 模型拟合 → 可微想象</span><div><button type="button" data-diagram-action="out" aria-label="缩小">−</button><span data-zoom-label aria-live="polite">100%</span><button type="button" data-diagram-action="in" aria-label="放大">＋</button><button type="button" data-diagram-action="reset">复位</button><button type="button" data-diagram-action="fullscreen">全屏</button><a href="figures/framework-training.svg?v=flat110-20261130" download>SVG ↓</a></div></div><div class="framework-viewport"><img src="figures/framework-training.svg?v=flat110-20261130" width="1400" height="900" alt="真实采样、转移缓冲、世界模型监督拟合、32步可微想象与Actor和Critic更新"></div></figure><p>真实轨迹转移用于监督拟合世界模型。策略更新时冻结世界模型参数，保留预测状态到动作的梯度通路，以多步跟踪奖励和末端价值优化 Actor；Critic 再拟合回报目标。世界模型预热、训练批量、拟合次数与执行路径的改变分别在消融中展示。</p></section>
 </section>
   <section id="results">
-  <h2 id="results-title" data-nav-en="Results">固定测试结果</h2>
-  <p>基于前述模块消融与组合对比实验，我们综合跟踪精度、训练效率及不同配置下的表现，构建了 DobotMimic。以下将其与 SuperMimic、PartyMimic 在统一测试条件下进行对比，检验整体方案的效果。</p>
+  <h2 id="results-title" data-nav-en="Results"><span lang="zh-CN">固定测试结果</span><span lang="en">Fixed-Benchmark Results</span></h2>
+  <p><span lang="zh-CN">基于前述模块消融与组合对比实验，我们综合跟踪精度、训练效率及不同配置下的表现，构建了 DobotMimic。以下将其与 SuperMimic、PartyMimic 在统一测试条件下进行对比，检验整体方案的效果。</span><span lang="en">Drawing on the module ablations and combined evaluations above, we construct DobotMimic by balancing tracking accuracy, training efficiency, and consistency across configurations. Below we compare it against SuperMimic and PartyMimic under identical test conditions.</span></p>
   <div class="scroll comparison-summary" role="region" tabindex="0" aria-labelledby="comparison-title" aria-describedby="comparison-method">
     <div class="comparison-summary-row">
-      <h3 id="comparison-title"><span class="method-dobot">DobotMimic</span>相对于<span class="method-super">SuperMimic</span></h3>
-      <div>Link 位置误差 <strong data-stat="linkImprovement"></strong></div>
-      <div>根位置误差 <strong data-stat="rootPositionImprovement"></strong></div>
+      <h3 id="comparison-title"><span class="method-dobot">DobotMimic</span><span lang="zh-CN">相对于</span><span lang="en"> vs. </span><span class="method-super">SuperMimic</span></h3>
+      <div><span lang="zh-CN">Link 位置误差</span><span lang="en">Link position error</span> <strong data-stat="linkImprovement"></strong></div>
+      <div><span lang="zh-CN">根位置误差</span><span lang="en">Root position error</span> <strong data-stat="rootPositionImprovement"></strong></div>
     </div>
     <div class="comparison-summary-row" data-party-comparison hidden>
-      <h3 id="comparison-party"><span class="method-dobot">DobotMimic</span>相对于 <span class="method-party">PartyMimic</span></h3>
-      <div>Link 位置误差 <strong data-party-stat="linkImprovement"></strong></div>
-      <div>根位置误差 <strong data-party-stat="rootPositionImprovement"></strong></div>
+      <h3 id="comparison-party"><span class="method-dobot">DobotMimic</span><span lang="zh-CN">相对于 </span><span lang="en"> vs. </span><span class="method-party">PartyMimic</span></h3>
+      <div><span lang="zh-CN">Link 位置误差</span><span lang="en">Link position error</span> <strong data-party-stat="linkImprovement"></strong></div>
+      <div><span lang="zh-CN">根位置误差</span><span lang="en">Root position error</span> <strong data-party-stat="rootPositionImprovement"></strong></div>
     </div>
     <div class="comparison-summary-row comparison-summary-row--sonic">
       <h3 id="comparison-sonic"><span class="method-dobot">DobotMimic</span> <span lang="zh-CN">相对于</span><span lang="en">vs.</span> <span class="method-sonic">SONIC</span><sup>*</sup></h3>
@@ -123,28 +123,28 @@
     </div>
   </div>
   <p class="note comparison-footnote"><sup>*</sup> <span lang="zh-CN">SONIC 对照评测在 Unitree G1（40 条外部 LAFAN1 轨迹）上以整段 Joint RMSE 进行，与上表 Dobot Lumo 固定测试集指标口径不同。</span><span lang="en">Evaluated on Unitree G1 (40 held-out LAFAN1 clips) using full-clip Joint RMSE, separate from the Dobot Lumo benchmark above.</span></p>
-  <p class="note" id="comparison-method" data-repeat-basis>误差来自固定测试集，在全部评估配置共同通过的轨迹上等权平均。</p>
+  <p class="note" id="comparison-method" data-repeat-basis><span lang="zh-CN">误差来自固定测试集，在全部评估配置共同通过的轨迹上等权平均。</span><span lang="en">Errors are measured on the fixed benchmark and averaged equally across clips passed by all evaluated configurations.</span></p>
 
-  <p>各方法使用同一 Dobot Lumo 轨迹库和 30k 次 Actor 更新。完整通过按全部 110 条计。误差取图中全部 <strong data-benchmark-models>137</strong> 个模型共同通过的 <strong data-benchmark-common></strong> 条，每条轨迹等权。</p>
-  <div class="scroll" tabindex="0" aria-label="固定测试结果">
+  <p><span lang="zh-CN">各方法使用同一 Dobot Lumo 轨迹库和 30k 次 Actor 更新。完整通过按全部 110 条计。误差取图中全部 <strong data-benchmark-models>137</strong> 个模型共同通过的 <strong data-benchmark-common></strong> 条，每条轨迹等权。</span><span lang="en">All methods use the same Dobot Lumo motion library and 30k actor updates. Full-clip success is counted over all 110 clips. Errors are averaged equally over the <strong data-benchmark-common></strong> shared clips passed by all <strong data-benchmark-models>137</strong> evaluated models.</span></p>
+  <div class="scroll" tabindex="0" aria-label="固定测试结果" data-aria-label-en="Fixed-benchmark results">
     <table>
-      <thead><tr><th scope="col">模型</th><th scope="col" class="n">训练耗时 Δ</th><th scope="col" class="n">完整通过</th><th scope="col" class="n">Link 位置<br>（mm）</th><th scope="col" class="n">Root 位置<br>（mm）</th><th scope="col" class="n">Link 姿态<br>（rad）</th><th scope="col" class="n">Root 姿态<br>（rad）</th><th scope="col" class="n">关节位置<br>（rad）</th></tr></thead>
+      <thead><tr><th scope="col"><span lang="zh-CN">模型</span><span lang="en">Model</span></th><th scope="col" class="n"><span lang="zh-CN">训练耗时 Δ</span><span lang="en">Training Time Δ</span></th><th scope="col" class="n"><span lang="zh-CN">完整通过</span><span lang="en">Full-Clip Success</span></th><th scope="col" class="n"><span lang="zh-CN">Link 位置<br>（mm）</span><span lang="en">Link Pos<br>(mm)</span></th><th scope="col" class="n"><span lang="zh-CN">Root 位置<br>（mm）</span><span lang="en">Root Pos<br>(mm)</span></th><th scope="col" class="n"><span lang="zh-CN">Link 姿态<br>（rad）</span><span lang="en">Link Ori<br>(rad)</span></th><th scope="col" class="n"><span lang="zh-CN">Root 姿态<br>（rad）</span><span lang="en">Root Ori<br>(rad)</span></th><th scope="col" class="n"><span lang="zh-CN">关节位置<br>（rad）</span><span lang="en">Joint Pos<br>(rad)</span></th></tr></thead>
       <tbody id="model-results"></tbody>
     </table>
   </div>
-  <p class="note" data-benchmark-methods>耗时变化以SuperMimic为参照。</p>
+  <p class="note" data-benchmark-methods><span lang="zh-CN">耗时变化以SuperMimic为参照。</span><span lang="en">Training time Δ is measured relative to SuperMimic.</span></p>
   <figure>
-    <img src="figures/error-vs-training.png?v=legend-outside-v3" width="1420" height="500" alt="所有实验的 Root 与 Link 位置、姿态 RMSE，两张并排散点图。">
-    <figcaption>每点一个配置，越靠左下表示两种位置误差越小。误差范围使用与表格相同的共同通过集。</figcaption>
+    <img src="figures/error-vs-training.png?v=legend-outside-v3" width="1420" height="500" alt="所有实验的 Root 与 Link 位置、姿态 RMSE，两张并排散点图。" data-alt-en="Side-by-side scatter plots of root and link position and orientation RMSE across all experiments.">
+    <figcaption><span lang="zh-CN">每点一个配置，越靠左下表示两种位置误差越小。误差范围使用与表格相同的共同通过集。</span><span lang="en">Each point represents one configuration; lower-left indicates smaller errors on both axes. Error ranges use the same shared-pass clip set as the table above.</span></figcaption>
   </figure>
   <details open class="study-table">
-    <summary>固定评测的通过条件</summary>
-    <p class="note">物理200 Hz、控制50 Hz；按参考首帧的位姿与速度复位。关闭执行延迟、域随机化和辅助力，完成全部N−1个控制步且满足以下条件才算通过。</p>
+    <summary><span lang="zh-CN">固定评测的通过条件</span><span lang="en">Fixed-Benchmark Pass Criteria</span></summary>
+    <p class="note"><span lang="zh-CN">物理200 Hz、控制50 Hz；按参考首帧的位姿与速度复位。关闭执行延迟、域随机化和辅助力，完成全部N−1个控制步且满足以下条件才算通过。</span><span lang="en">Physics at 200 Hz, control at 50 Hz; reset to the reference initial-frame pose and velocity. With actuation delay, domain randomization, and auxiliary forces disabled, a rollout passes only if it completes all N−1 control steps and satisfies all criteria below.</span></p>
     <ol>
-      <li>任一控制步的骨盆高度偏差不超过0.20 m。</li>
-      <li>投影重力z分量差不超过0.8。</li>
-      <li>状态和动作均为有限数；非有限数使评估无效。</li>
-      <li>每个控制步计算全部29个受控关节的位置RMSE，任一步超过0.30 rad即失败；此处不跨时间平均。</li>
+      <li><span lang="zh-CN">任一控制步的骨盆高度偏差不超过0.20 m。</span><span lang="en">Pelvis height deviation does not exceed 0.20 m at any control step.</span></li>
+      <li><span lang="zh-CN">投影重力z分量差不超过0.8。</span><span lang="en">Projected gravity z-component difference does not exceed 0.8.</span></li>
+      <li><span lang="zh-CN">状态和动作均为有限数；非有限数使评估无效。</span><span lang="en">All states and actions are finite; any non-finite value invalidates the evaluation.</span></li>
+      <li><span lang="zh-CN">每个控制步计算全部29个受控关节的位置RMSE，任一步超过0.30 rad即失败；此处不跨时间平均。</span><span lang="en">Per-step position RMSE across all 29 controlled joints must not exceed 0.30 rad at any step (evaluated per step without temporal averaging).</span></li>
     </ol>
   </details>
 
@@ -200,65 +200,65 @@
   <details class="study-table" id="sonic-protocol">
     <summary><span lang="zh-CN">SONIC 跨路线对照评测口径与参考来源</span><span lang="en">SONIC Cross-Paradigm Protocol &amp; References</span></summary>
     <dl class="sonic-protocol-grid">
-      <div><dt>训练与权重</dt><dd>DobotMimic 在 G1 上从零训练，使用 BONES-SEED 的 142,220 条动作（含镜像），转换至 50 Hz 后共 288.42 小时；SONIC 使用 NVIDIA 发布的 <code>sonic_release</code> 权重。</dd></div>
-      <div><dt>仿真条件</dt><dd>同一平地场景与 PD 参数，物理步长 5 ms（200 Hz），控制频率 50 Hz；按参考首帧的位姿和速度初始化，关闭外部扰动、执行延迟与域随机化。</dd></div>
-      <div><dt>整段 Joint RMSE</dt><dd>对每条轨迹，逐控制步比较执行后 29 个受控关节的实际位置与参考位置，汇总整段平方误差并取均值开方（rad），40 条轨迹等权平均。</dd></div>
-      <div><dt>测试数据边界</dt><dd>40 条 LAFAN1 轨迹均为 DobotMimic 的外部未见数据；SONIC 公开权重训练集与这些轨迹的重合情况未知。</dd></div>
+      <div><dt><span lang="zh-CN">训练与权重</span><span lang="en">Training &amp; Weights</span></dt><dd><span lang="zh-CN">DobotMimic 在 G1 上从零训练，使用 BONES-SEED 的 142,220 条动作（含镜像），转换至 50 Hz 后共 288.42 小时；SONIC 使用 NVIDIA 发布的 <code>sonic_release</code> 权重。</span><span lang="en">DobotMimic is trained from scratch on Unitree G1 using 142,220 BONES-SEED motions (with mirroring), totaling 288.42 hours at 50 Hz; SONIC uses NVIDIA's released <code>sonic_release</code> checkpoint.</span></dd></div>
+      <div><dt><span lang="zh-CN">仿真条件</span><span lang="en">Simulation Conditions</span></dt><dd><span lang="zh-CN">同一平地场景与 PD 参数，物理步长 5 ms（200 Hz），控制频率 50 Hz；按参考首帧的位姿和速度初始化，关闭外部扰动、执行延迟与域随机化。</span><span lang="en">Identical flat-ground scene and PD gains, 5 ms physics step (200 Hz), and 50 Hz control; initialized to the reference initial-frame pose and velocity with external perturbations, actuation delay, and domain randomization disabled.</span></dd></div>
+      <div><dt><span lang="zh-CN">整段 Joint RMSE</span><span lang="en">Full-Clip Joint RMSE</span></dt><dd><span lang="zh-CN">对每条轨迹，逐控制步比较执行后 29 个受控关节的实际位置与参考位置，汇总整段平方误差并取均值开方（rad），40 条轨迹等权平均。</span><span lang="en">For each clip, actual and reference positions of all 29 controlled joints are compared at every control step to compute full-clip RMSE (rad), averaged equally across all 40 clips.</span></dd></div>
+      <div><dt><span lang="zh-CN">测试数据边界</span><span lang="en">Test Data Scope</span></dt><dd><span lang="zh-CN">40 条 LAFAN1 轨迹均为 DobotMimic 的外部未见数据；SONIC 公开权重训练集与这些轨迹的重合情况未知。</span><span lang="en">All 40 LAFAN1 clips are held-out external data for DobotMimic; potential overlap between SONIC's public training set and these clips is unknown.</span></dd></div>
     </dl>
-    <p class="note">训练预算图参考 SONIC 图 2 的 GPU·h 横轴设计：<a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC 论文（arXiv:2511.07820）</a>；发布权重基准线参考 SuperMimic 图 3 与附录 F：<a href="https://arxiv.org/abs/2610.28480" target="_blank" rel="noopener noreferrer">SuperMimic 论文（arXiv:2610.28480）</a> · <a href="https://supermimic.github.io/" target="_blank" rel="noopener noreferrer">项目页</a>。</p>
+    <p class="note"><span lang="zh-CN">训练预算图参考 SONIC 图 2 的 GPU·h 横轴设计：<a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC 论文（arXiv:2511.07820）</a>；发布权重基准线参考 SuperMimic 图 3 与附录 F：<a href="https://arxiv.org/abs/2610.28480" target="_blank" rel="noopener noreferrer">SuperMimic 论文（arXiv:2610.28480）</a> · <a href="https://supermimic.github.io/" target="_blank" rel="noopener noreferrer">项目页</a>。</span><span lang="en">The compute budget chart follows the GPU·h x-axis design of SONIC Fig. 2: <a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC Paper (arXiv:2511.07820)</a>; released-weight baseline values follow SuperMimic Fig. 3 and Appendix F: <a href="https://arxiv.org/abs/2610.28480" target="_blank" rel="noopener noreferrer">SuperMimic Paper (arXiv:2610.28480)</a> · <a href="https://supermimic.github.io/" target="_blank" rel="noopener noreferrer">Project Page</a>.</span></p>
     <div class="sonic-source-chips" aria-label="外部数据与源码链接" data-aria-label-en="External datasets and source links">
-      <a href="https://huggingface.co/datasets/bones-studio/seed" target="_blank" rel="noopener noreferrer">BONES-SEED 数据集</a>
-      <a href="https://huggingface.co/nvidia/GEAR-SONIC/tree/main/sonic_release" target="_blank" rel="noopener noreferrer">SONIC 权重与配置</a>
-      <a href="https://github.com/NVlabs/GR00T-WholeBodyControl/blob/main/gear_sonic/trl/trainer/ppo_trainer.py" target="_blank" rel="noopener noreferrer">SONIC 计时源码</a>
-      <a href="https://nvlabs.github.io/GR00T-WholeBodyControl/user_guide/training.html" target="_blank" rel="noopener noreferrer">SONIC 官方训练指南</a>
+      <a href="https://huggingface.co/datasets/bones-studio/seed" target="_blank" rel="noopener noreferrer"><span lang="zh-CN">BONES-SEED 数据集</span><span lang="en">BONES-SEED Dataset</span></a>
+      <a href="https://huggingface.co/nvidia/GEAR-SONIC/tree/main/sonic_release" target="_blank" rel="noopener noreferrer"><span lang="zh-CN">SONIC 权重与配置</span><span lang="en">SONIC Weights &amp; Config</span></a>
+      <a href="https://github.com/NVlabs/GR00T-WholeBodyControl/blob/main/gear_sonic/trl/trainer/ppo_trainer.py" target="_blank" rel="noopener noreferrer"><span lang="zh-CN">SONIC 计时源码</span><span lang="en">SONIC Timing Source</span></a>
+      <a href="https://nvlabs.github.io/GR00T-WholeBodyControl/user_guide/training.html" target="_blank" rel="noopener noreferrer"><span lang="zh-CN">SONIC 官方训练指南</span><span lang="en">SONIC Training Guide</span></a>
     </div>
   </details>
 </section>
   <section id="videos">
-  <h2 id="videos-title" data-nav-en="Videos">同轨迹推理对照</h2>
-  <p>所有视频从左至右依次为 SuperMimic(红色)、PartyMimic(黄色)、DobotMimic(蓝色)。三者使用同一参考首帧、世界坐标和同步视角。</p>
-  <h3 id="videos-simple">简单动作</h3>
-  <p>三段分别考查起跳转体、速度切换和低姿态转向。三种模型的完成情况见逐段结果。</p>
+  <h2 id="videos-title" data-nav-en="Videos"><span lang="zh-CN">同轨迹推理对照</span><span lang="en">Paired Rollouts</span></h2>
+  <p><span lang="zh-CN">所有视频从左至右依次为 SuperMimic(红色)、PartyMimic(黄色)、DobotMimic(蓝色)。三者使用同一参考首帧、世界坐标和同步视角。</span><span lang="en">All videos show SuperMimic (red), PartyMimic (yellow), and DobotMimic (blue) from left to right, sharing the same initial reference frame, world coordinates, and synchronized camera angle.</span></p>
+  <h3 id="videos-simple"><span lang="zh-CN">简单动作</span><span lang="en">Simple Motions</span></h3>
+  <p><span lang="zh-CN">三段分别考查起跳转体、速度切换和低姿态转向。三种模型的完成情况见逐段结果。</span><span lang="en">These three clips evaluate jump turns, speed transitions, and low-posture turning. Per-clip performance across the three models is shown below.</span></p>
   <div class="videos paired-rollouts">
     <figure>
-      <div class="action-video-title">转身跳跃</div>
-      <video controls muted playsinline preload="none" poster="videos/spin-jump.jpg?v=title-hierarchy-v12" src="videos/spin-jump.mp4?v=title-hierarchy-v12" aria-label="转身跳跃的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="转身跳跃的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">转身跳跃</span><span lang="en">Spin Jump</span></div>
+      <video controls muted playsinline preload="none" poster="videos/spin-jump.jpg?v=title-hierarchy-v12" src="videos/spin-jump.mp4?v=title-hierarchy-v12" aria-label="转身跳跃的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Spin Jump comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-spin-jump-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="转身跳跃的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Spin Jump"></a>
       
     </figure>
     <figure>
-      <div class="action-video-title">快速变速</div>
-      <video controls muted playsinline preload="none" poster="videos/speed-transition.jpg?v=title-hierarchy-v12" src="videos/speed-transition.mp4?v=title-hierarchy-v12" aria-label="快速变速的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="快速变速的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">快速变速</span><span lang="en">Rapid Speed Transition</span></div>
+      <video controls muted playsinline preload="none" poster="videos/speed-transition.jpg?v=title-hierarchy-v12" src="videos/speed-transition.mp4?v=title-hierarchy-v12" aria-label="快速变速的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Rapid Speed Transition comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-speed-transition-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="快速变速的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Rapid Speed Transition"></a>
       
     </figure>
     <figure>
-      <div class="action-video-title">低姿行走与转身</div>
-      <video controls muted playsinline preload="none" poster="videos/crouch-turn.jpg?v=title-hierarchy-v12" src="videos/crouch-turn.mp4?v=title-hierarchy-v12" aria-label="低姿行走与转身的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="低姿行走与转身的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">低姿行走与转身</span><span lang="en">Crouch Walk &amp; Turn</span></div>
+      <video controls muted playsinline preload="none" poster="videos/crouch-turn.jpg?v=title-hierarchy-v12" src="videos/crouch-turn.mp4?v=title-hierarchy-v12" aria-label="低姿行走与转身的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Crouch Walk &amp; Turn comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-crouch-turn-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="低姿行走与转身的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Crouch Walk &amp; Turn"></a>
       
     </figure>
   </div>
   
 
-  <h3 id="videos-basic">基础动作</h3>
+  <h3 id="videos-basic"><span lang="zh-CN">基础动作</span><span lang="en">Basic Motions</span></h3>
   <div class="videos paired-rollouts">
     <figure>
-      <div class="action-video-title">双手挥手</div>
-      <video controls muted playsinline preload="none" poster="videos/two-hand-wave.jpg?v=title-hierarchy-v12" src="videos/two-hand-wave.mp4?v=title-hierarchy-v12" aria-label="双手挥手的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="双手挥手的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">双手挥手</span><span lang="en">Two-Hand Wave</span></div>
+      <video controls muted playsinline preload="none" poster="videos/two-hand-wave.jpg?v=title-hierarchy-v12" src="videos/two-hand-wave.mp4?v=title-hierarchy-v12" aria-label="双手挥手的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Two-Hand Wave comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-two-hand-wave-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="双手挥手的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Two-Hand Wave"></a>
       
     </figure>
     <figure>
-      <div class="action-video-title">小物体抬取动作</div>
-      <video controls muted playsinline preload="none" poster="videos/lifting.jpg?v=title-hierarchy-v12" src="videos/lifting.mp4?v=title-hierarchy-v12" aria-label="弯腰抬取动作的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-lifting-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-lifting-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="小物体抬取动作的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">小物体抬取动作</span><span lang="en">Small-Object Lifting</span></div>
+      <video controls muted playsinline preload="none" poster="videos/lifting.jpg?v=title-hierarchy-v12" src="videos/lifting.mp4?v=title-hierarchy-v12" aria-label="弯腰抬取动作的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Bending and lifting comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-lifting-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-lifting-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="小物体抬取动作的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Small-Object Lifting"></a>
       
     </figure>
     <figure>
-      <div class="action-video-title">弧线行走</div>
-      <video controls muted playsinline preload="none" poster="videos/turning-walk.jpg?v=original-length-restored-v15" src="videos/turning-walk.mp4?v=original-length-restored-v15" aria-label="弧线行走的SuperMimic、PartyMimic 和DobotMimic对照"></video>
-      <a href="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" target="_blank"><img class="replay-errors" src="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" width="1420" height="350" loading="lazy" alt="弧线行走的Root与Link位置偏差随时间变化"></a>
+      <div class="action-video-title"><span lang="zh-CN">弧线行走</span><span lang="en">Curved Walking</span></div>
+      <video controls muted playsinline preload="none" poster="videos/turning-walk.jpg?v=original-length-restored-v15" src="videos/turning-walk.mp4?v=original-length-restored-v15" aria-label="弧线行走的SuperMimic、PartyMimic 和DobotMimic对照" data-aria-label-en="Curved Walking comparison across SuperMimic, PartyMimic, and DobotMimic"></video>
+      <a href="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" target="_blank"><img class="replay-errors" src="figures/replay-turning-walk-position-errors.png?v=original-length-restored-v15" width="1420" height="350" loading="lazy" alt="弧线行走的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Curved Walking"></a>
       
     </figure>
   </div>
@@ -289,11 +289,11 @@
     </figure>
   </div>
 
-  <h3 id="flip-specialists">高难度动作</h3>
-  <p>三种模型分别从各自的 30k 权重出发，在数据集的同一批 407 条空翻标注轨迹上各续训 3,000 次 Actor 更新。首帧闭环评测仅统计平地起落、参考中完成倒置和回正的 77 条动作。</p>
-  <div class="scroll" tabindex="0" aria-label="三模型空翻评测结果">
+  <h3 id="flip-specialists"><span lang="zh-CN">高难度动作</span><span lang="en">Challenging Motions (Somersaults)</span></h3>
+  <p><span lang="zh-CN">三种模型分别从各自的 30k 权重出发，在数据集的同一批 407 条空翻标注轨迹上各续训 3,000 次 Actor 更新。首帧闭环评测仅统计平地起落、参考中完成倒置和回正的 77 条动作。</span><span lang="en">Starting from their respective 30k checkpoints, all three models are fine-tuned for 3,000 actor updates on the same 407 somersault-labeled clips from the dataset. Closed-loop evaluation from the initial frame counts only the 77 flat-ground take-off/landing clips where the reference completes inversion and upright recovery.</span></p>
+  <div class="scroll" tabindex="0" aria-label="三模型空翻评测结果" data-aria-label-en="Three-model somersault evaluation results">
     <table>
-      <thead><tr><th scope="col">模型</th><th scope="col" class="n">完整空翻</th><th scope="col" class="n">跟踪全段</th></tr></thead>
+      <thead><tr><th scope="col"><span lang="zh-CN">模型</span><span lang="en">Model</span></th><th scope="col" class="n"><span lang="zh-CN">完整空翻</span><span lang="en">Complete Somersaults</span></th><th scope="col" class="n"><span lang="zh-CN">跟踪全段</span><span lang="en">Full-Clip Tracking</span></th></tr></thead>
       <tbody>
         <tr><td style="color:#c62828">SuperMimic</td><td class="n stat-good">56/77</td><td class="n stat-good">72/77</td></tr>
         <tr><td style="color:#d6a124">PartyMimic</td><td class="n stat-bad">50/77</td><td class="n stat-bad">64/77</td></tr>
@@ -301,50 +301,50 @@
       </tbody>
     </table>
   </div>
-  <p class="note">采用关节 RMSE &lt;0.30 rad 的严格条件时，三者均为 0 条通过，因此本表关闭该条件。</p>
-  <p>在这 77 条平地起落动作中，三者共同完成 <strong>47</strong> 条。下方按不同旋转类型展示 4 条三者共同通过的动作。三栏从左至右为SuperMimic、PartyMimic、DobotMimic，误差值顺序相同。</p>
-  <p class="note">完整空翻要求跟踪全段、空中倒置，并在结束时由足部支撑且保持直立。视频展示对训练轨迹的掌握情况。</p>
+  <p class="note"><span lang="zh-CN">采用关节 RMSE &lt;0.30 rad 的严格条件时，三者均为 0 条通过，因此本表关闭该条件。</span><span lang="en">Under the strict per-step joint RMSE &lt; 0.30 rad threshold, all three models pass 0/77 clips, so that criterion is disabled in this table.</span></p>
+  <p><span lang="zh-CN">在这 77 条平地起落动作中，三者共同完成 <strong>47</strong> 条。下方按不同旋转类型展示 4 条三者共同通过的动作。三栏从左至右为SuperMimic、PartyMimic、DobotMimic，误差值顺序相同。</span><span lang="en">Among these 77 flat-ground clips, all three models jointly succeed on <strong>47</strong>. Below we show 4 shared-success clips across distinct rotation axes, ordered left to right as SuperMimic, PartyMimic, and DobotMimic (matching the error curve order).</span></p>
+  <p class="note"><span lang="zh-CN">完整空翻要求跟踪全段、空中倒置，并在结束时由足部支撑且保持直立。视频展示对训练轨迹的掌握情况。</span><span lang="en">A complete somersault requires full-clip tracking, airborne inversion, and ending upright supported by the feet. These videos illustrate mastery of training motions.</span></p>
   <div class="videos paired-rollouts three-policy-replays">
     <figure>
-      <div class="action-video-title">前空翻</div>
-      <video controls muted playsinline preload="none" poster="videos/library-front-somersault.jpg?v=title-hierarchy-v12" src="videos/library-front-somersault.mp4?v=title-hierarchy-v12" aria-label="前空翻三模型同步对照"></video>
-      <a href="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="前空翻的Root与Link位置偏差随时间变化"></a>
-      <figcaption>首尾根高度差 3.3 cm</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">前空翻</span><span lang="en">Front Somersault</span></div>
+      <video controls muted playsinline preload="none" poster="videos/library-front-somersault.jpg?v=title-hierarchy-v12" src="videos/library-front-somersault.mp4?v=title-hierarchy-v12" aria-label="前空翻三模型同步对照" data-aria-label-en="Front Somersault synchronized three-model comparison"></video>
+      <a href="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-front-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="前空翻的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Front Somersault"></a>
+      <figcaption><span lang="zh-CN">首尾根高度差 3.3 cm</span><span lang="en">Start-to-end root height diff: 3.3 cm</span></figcaption>
     </figure>
     <figure>
-      <div class="action-video-title">后空翻</div>
-      <video controls muted playsinline preload="none" poster="videos/library-back-somersault.jpg?v=title-hierarchy-v12" src="videos/library-back-somersault.mp4?v=title-hierarchy-v12" aria-label="后空翻三模型同步对照"></video>
-      <a href="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="后空翻的Root与Link位置偏差随时间变化"></a>
-      <figcaption>首尾根高度差 1.0 cm</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">后空翻</span><span lang="en">Back Somersault</span></div>
+      <video controls muted playsinline preload="none" poster="videos/library-back-somersault.jpg?v=title-hierarchy-v12" src="videos/library-back-somersault.mp4?v=title-hierarchy-v12" aria-label="后空翻三模型同步对照" data-aria-label-en="Back Somersault synchronized three-model comparison"></video>
+      <a href="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-back-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="后空翻的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Back Somersault"></a>
+      <figcaption><span lang="zh-CN">首尾根高度差 1.0 cm</span><span lang="en">Start-to-end root height diff: 1.0 cm</span></figcaption>
     </figure>
     <figure>
-      <div class="action-video-title">侧空翻</div>
-      <video controls muted playsinline preload="none" poster="videos/library-side-somersault.jpg?v=title-hierarchy-v12" src="videos/library-side-somersault.mp4?v=title-hierarchy-v12" aria-label="侧空翻三模型同步对照"></video>
-      <a href="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="侧空翻的Root与Link位置偏差随时间变化"></a>
-      <figcaption>首尾根高度差 1.6 cm</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">侧空翻</span><span lang="en">Side Somersault</span></div>
+      <video controls muted playsinline preload="none" poster="videos/library-side-somersault.jpg?v=title-hierarchy-v12" src="videos/library-side-somersault.mp4?v=title-hierarchy-v12" aria-label="侧空翻三模型同步对照" data-aria-label-en="Side Somersault synchronized three-model comparison"></video>
+      <a href="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-side-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="侧空翻的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Side Somersault"></a>
+      <figcaption><span lang="zh-CN">首尾根高度差 1.6 cm</span><span lang="en">Start-to-end root height diff: 1.6 cm</span></figcaption>
     </figure>
     <figure>
-      <div class="action-video-title">斜轴空翻</div>
-      <video controls muted playsinline preload="none" poster="videos/library-oblique-somersault.jpg?v=title-hierarchy-v12" src="videos/library-oblique-somersault.mp4?v=title-hierarchy-v12" aria-label="斜轴空翻三模型同步对照"></video>
-      <a href="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="斜轴空翻的Root与Link位置偏差随时间变化"></a>
-      <figcaption>首尾根高度差 0.1 cm</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">斜轴空翻</span><span lang="en">Oblique Somersault</span></div>
+      <video controls muted playsinline preload="none" poster="videos/library-oblique-somersault.jpg?v=title-hierarchy-v12" src="videos/library-oblique-somersault.mp4?v=title-hierarchy-v12" aria-label="斜轴空翻三模型同步对照" data-aria-label-en="Oblique Somersault synchronized three-model comparison"></video>
+      <a href="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" target="_blank"><img class="replay-errors" src="figures/replay-library-oblique-somersault-position-errors.png?v=legend-outside-v3" width="1420" height="350" loading="lazy" alt="斜轴空翻的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Oblique Somersault"></a>
+      <figcaption><span lang="zh-CN">首尾根高度差 0.1 cm</span><span lang="en">Start-to-end root height diff: 0.1 cm</span></figcaption>
     </figure>
   </div>
 
   <div id="flip-challenging-replays">
-  <p>以下两条侧向翻转从原参考第二帧初始化，完整推理至结束；场景仅有平面地面。曲线与视频使用同一次推理，保留原动作时间。</p>
+  <p><span lang="zh-CN">以下两条侧向翻转从原参考第二帧初始化，完整推理至结束；场景仅有平面地面。曲线与视频使用同一次推理，保留原动作时间。</span><span lang="en">The two side-flip clips below are initialized from the second frame of the reference motion and rolled out to completion on flat ground only. Curves and videos come from the exact same rollout at original motion timing.</span></p>
   <div class="videos paired-rollouts three-policy-replays">
     <figure>
-      <div class="action-video-title">侧向翻转（一）</div>
-      <video controls muted playsinline preload="none" poster="videos/failed-side-35-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-35-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（一）三模型均失败的同步推理对照"></video>
-      <a href="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（一）的Root与Link位置偏差随时间变化"></a>
-      <figcaption>三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">侧向翻转（一）</span><span lang="en">Side Flip (I)</span></div>
+      <video controls muted playsinline preload="none" poster="videos/failed-side-35-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-35-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（一）三模型均失败的同步推理对照" data-aria-label-en="Side Flip (I) synchronized rollout comparison where all three models fail"></video>
+      <a href="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-35-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（一）的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Side Flip (I)"></a>
+      <figcaption><span lang="zh-CN">三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</span><span lang="en">All three finish upright, but their wrists remain in ground contact during inversion, failing airborne inversion. Full-clip rollouts pass the legacy height and gravity criteria.</span></figcaption>
     </figure>
     <figure>
-      <div class="action-video-title">侧向翻转（二）</div>
-      <video controls muted playsinline preload="none" poster="videos/failed-side-54-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-54-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（二）三模型均失败的同步推理对照"></video>
-      <a href="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（二）的Root与Link位置偏差随时间变化"></a>
-      <figcaption>三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">侧向翻转（二）</span><span lang="en">Side Flip (II)</span></div>
+      <video controls muted playsinline preload="none" poster="videos/failed-side-54-skipfirst.jpg?v=title-hierarchy-v12" src="videos/failed-side-54-skipfirst.mp4?v=title-hierarchy-v12" aria-label="侧向翻转（二）三模型均失败的同步推理对照" data-aria-label-en="Side Flip (II) synchronized rollout comparison where all three models fail"></video>
+      <a href="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" target="_blank"><img class="replay-errors" src="figures/replay-failed-side-54-skipfirst-position-errors.png?v=side-curves-v1" width="1420" height="350" loading="lazy" alt="侧向翻转（二）的Root与Link位置偏差随时间变化" data-alt-en="Root and link position error over time for Side Flip (II)"></a>
+      <figcaption><span lang="zh-CN">三者均能结束站稳，但倒置阶段腕部持续接地，未完成腾空倒置。全程跟踪均通过旧高度与重力条件。</span><span lang="en">All three finish upright, but their wrists remain in ground contact during inversion, failing airborne inversion. Full-clip rollouts pass the legacy height and gravity criteria.</span></figcaption>
     </figure>
   </div>
   </div>
@@ -535,43 +535,43 @@
   </div>
 </section>
   <section id="robustness">
-  <h2 id="robustness-title" data-nav-en="Robustness">拓展：抗扰动与自恢复</h2>
-  <p>在 DobotMimic 的基础上，进一步优化网络架构、加入抗扰动与自恢复设计，得到 <strong class="stable-model-name">Stable DobotMimic</strong>。</p>
-  <h3 id="robustness-motion">失稳与恢复对比</h3>
-  <p>以下视频独立于前文的空翻专项评测。两种模型均未经过空翻专项训练，仅用于展示 Stable DobotMimic 相比普通 DobotMimic 的抗扰动与自恢复能力。</p>
+  <h2 id="robustness-title" data-nav-en="Robustness"><span lang="zh-CN">拓展：抗扰动与自恢复</span><span lang="en">Perturbation &amp; Self-Recovery</span></h2>
+  <p><span lang="zh-CN">在 DobotMimic 的基础上，进一步优化网络架构、加入抗扰动与自恢复设计，得到 <strong class="stable-model-name">Stable DobotMimic</strong>。</span><span lang="en">Building on DobotMimic, we further refine the network architecture and add perturbation-resistance and self-recovery designs to obtain <strong class="stable-model-name">Stable DobotMimic</strong>.</span></p>
+  <h3 id="robustness-motion"><span lang="zh-CN">失稳与恢复对比</span><span lang="en">Fall &amp; Recovery Comparison</span></h3>
+  <p><span lang="zh-CN">以下视频独立于前文的空翻专项评测。两种模型均未经过空翻专项训练，仅用于展示 Stable DobotMimic 相比普通 DobotMimic 的抗扰动与自恢复能力。</span><span lang="en">The video below is independent of the somersault specialist evaluation above. Neither model received somersault-specific fine-tuning; it demonstrates the perturbation resistance and self-recovery of Stable DobotMimic compared to standard DobotMimic.</span></p>
   <div class="videos paired-rollouts">
     <figure>
-      <div class="action-video-title">侧向翻转后的恢复</div>
-      <video controls muted playsinline preload="none" poster="videos/nominal-side-35-extended-dobot-stable.jpg?v=title-hierarchy-v12" src="videos/nominal-side-35-extended-dobot-stable.mp4?v=title-hierarchy-v12" aria-label="侧向翻转后的恢复普通DobotMimic与Stable DobotMimic前后对照"></video>
-      <figcaption>左：DobotMimic；右：Stable DobotMimic。原参考结束后保持末帧，继续闭环控制 2 秒。两者均倒地，Stable 随后恢复站立；普通模型在视频结束时仍未站起。</figcaption>
+      <div class="action-video-title"><span lang="zh-CN">侧向翻转后的恢复</span><span lang="en">Recovery After Side Flip</span></div>
+      <video controls muted playsinline preload="none" poster="videos/nominal-side-35-extended-dobot-stable.jpg?v=title-hierarchy-v12" src="videos/nominal-side-35-extended-dobot-stable.mp4?v=title-hierarchy-v12" aria-label="侧向翻转后的恢复普通DobotMimic与Stable DobotMimic前后对照" data-aria-label-en="Recovery after side flip: standard DobotMimic vs. Stable DobotMimic"></video>
+      <figcaption><span lang="zh-CN">左：DobotMimic；右：Stable DobotMimic。原参考结束后保持末帧，继续闭环控制 2 秒。两者均倒地，Stable 随后恢复站立；普通模型在视频结束时仍未站起。</span><span lang="en">Left: DobotMimic; right: Stable DobotMimic. The final reference frame is held for 2 s of continued closed-loop control after the clip ends. Both fall, after which Stable recovers to standing while the standard model remains down at the end of the video.</span></figcaption>
     </figure>
   </div>
-  <h3 id="robustness-push">四档推力对照</h3>
-  <p class="push-position-note">同等推力下，结合倒地与恢复情况，以及本体相对参考的水平位置偏差，评估位置保持和回位能力。</p>
-  <p>三者从相同初始状态开始跟踪同一段舞蹈参考，在第 3 秒向躯干施加世界坐标 +X 方向、持续 0.2 秒的推力。四档分别为 100、400、700、1000 N；三栏依次为 <span class="push-super">SuperMimic</span>、<span class="push-party">PartyMimic</span>、<span class="stable-model-name">Stable DobotMimic</span>。</p>
+  <h3 id="robustness-push"><span lang="zh-CN">四档推力对照</span><span lang="en">Four-Level Push-Force Comparison</span></h3>
+  <p class="push-position-note"><span lang="zh-CN">同等推力下，结合倒地与恢复情况，以及本体相对参考的水平位置偏差，评估位置保持和回位能力。</span><span lang="en">Under identical push forces, we evaluate both fall/recovery outcomes and horizontal body-to-reference drift to assess position holding and return-to-reference capability.</span></p>
+  <p><span lang="zh-CN">三者从相同初始状态开始跟踪同一段舞蹈参考，在第 3 秒向躯干施加世界坐标 +X 方向、持续 0.2 秒的推力。四档分别为 100、400、700、1000 N；三栏依次为 <span class="push-super">SuperMimic</span>、<span class="push-party">PartyMimic</span>、<span class="stable-model-name">Stable DobotMimic</span>。</span><span lang="en">All three policies start from the same initial state tracking the same dance reference, with a 0.2 s push force applied to the torso along world +X at t = 3 s across four levels (100, 400, 700, 1000 N). Columns left to right: <span class="push-super">SuperMimic</span>, <span class="push-party">PartyMimic</span>, and <span class="stable-model-name">Stable DobotMimic</span>.</span></p>
   <div class="videos paired-rollouts three-policy-replays">
     <figure>
-      <div class="push-video-title">100 N · 0.2 秒</div>
-      <video controls muted playsinline preload="none" poster="videos/push-100n.jpg?v=title-hierarchy-v12" src="videos/push-100n.mp4?v=title-hierarchy-v12" aria-label="100牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
-      <figcaption>SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。本段对比中，仅 Stable DobotMimic 在推扰后自动回到参考位置附近，另外两者仍保留明显的位置偏移。</figcaption>
+      <div class="push-video-title"><span lang="zh-CN">100 N · 0.2 秒</span><span lang="en">100 N · 0.2 s</span></div>
+      <video controls muted playsinline preload="none" poster="videos/push-100n.jpg?v=title-hierarchy-v12" src="videos/push-100n.mp4?v=title-hierarchy-v12" aria-label="100牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照" data-aria-label-en="Closed-loop comparison under 100 N push across SuperMimic, PartyMimic, and Stable DobotMimic"></video>
+      <figcaption><span lang="zh-CN">SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。本段对比中，仅 Stable DobotMimic 在推扰后自动回到参考位置附近，另外两者仍保留明显的位置偏移。</span><span lang="en">SuperMimic: did not reach fall criterion; PartyMimic: did not reach fall criterion; Stable DobotMimic: did not reach fall criterion. Only Stable DobotMimic returns near the reference position after the push, whereas the other two retain noticeable horizontal drift.</span></figcaption>
     </figure>
     <figure>
-      <div class="push-video-title">400 N · 0.2 秒</div>
-      <video controls muted playsinline preload="none" poster="videos/push-400n.jpg?v=title-hierarchy-v12" src="videos/push-400n.mp4?v=title-hierarchy-v12" aria-label="400牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
-      <figcaption>SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。</figcaption>
+      <div class="push-video-title"><span lang="zh-CN">400 N · 0.2 秒</span><span lang="en">400 N · 0.2 s</span></div>
+      <video controls muted playsinline preload="none" poster="videos/push-400n.jpg?v=title-hierarchy-v12" src="videos/push-400n.mp4?v=title-hierarchy-v12" aria-label="400牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照" data-aria-label-en="Closed-loop comparison under 400 N push across SuperMimic, PartyMimic, and Stable DobotMimic"></video>
+      <figcaption><span lang="zh-CN">SuperMimic：未达到倒地判据；PartyMimic：未达到倒地判据；Stable DobotMimic：未达到倒地判据。</span><span lang="en">SuperMimic: did not reach fall criterion; PartyMimic: did not reach fall criterion; Stable DobotMimic: did not reach fall criterion.</span></figcaption>
     </figure>
     <figure>
-      <div class="push-video-title">700 N · 0.2 秒</div>
-      <video controls muted playsinline preload="none" poster="videos/push-700n.jpg?v=title-hierarchy-v12" src="videos/push-700n.mp4?v=title-hierarchy-v12" aria-label="700牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
-      <figcaption>SuperMimic：5.68 s 重新站起，5.72 s 恢复姿态与关节跟踪；PartyMimic：9.82 s 重新站起，9.82 s 恢复姿态与关节跟踪；Stable DobotMimic：9.02 s 重新站起，10.06 s 恢复姿态与关节跟踪。</figcaption>
+      <div class="push-video-title"><span lang="zh-CN">700 N · 0.2 秒</span><span lang="en">700 N · 0.2 s</span></div>
+      <video controls muted playsinline preload="none" poster="videos/push-700n.jpg?v=title-hierarchy-v12" src="videos/push-700n.mp4?v=title-hierarchy-v12" aria-label="700牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照" data-aria-label-en="Closed-loop comparison under 700 N push across SuperMimic, PartyMimic, and Stable DobotMimic"></video>
+      <figcaption><span lang="zh-CN">SuperMimic：5.68 s 重新站起，5.72 s 恢复姿态与关节跟踪；PartyMimic：9.82 s 重新站起，9.82 s 恢复姿态与关节跟踪；Stable DobotMimic：9.02 s 重新站起，10.06 s 恢复姿态与关节跟踪。</span><span lang="en">SuperMimic: stands up at 5.68 s, recovers orientation and joint tracking at 5.72 s; PartyMimic: stands up at 9.82 s, recovers orientation and joint tracking at 9.82 s; Stable DobotMimic: stands up at 9.02 s, recovers orientation and joint tracking at 10.06 s.</span></figcaption>
     </figure>
     <figure>
-      <div class="push-video-title">1000 N · 0.2 秒</div>
-      <video controls muted playsinline preload="none" poster="videos/push-1000n.jpg?v=title-hierarchy-v12" src="videos/push-1000n.mp4?v=title-hierarchy-v12" aria-label="1000牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照"></video>
-      <figcaption>SuperMimic：6.72 s 重新站起，6.88 s 恢复姿态与关节跟踪；PartyMimic：未达到倒地判据；Stable DobotMimic：5.92 s 重新站起，8.12 s 恢复姿态与关节跟踪。</figcaption>
+      <div class="push-video-title"><span lang="zh-CN">1000 N · 0.2 秒</span><span lang="en">1000 N · 0.2 s</span></div>
+      <video controls muted playsinline preload="none" poster="videos/push-1000n.jpg?v=title-hierarchy-v12" src="videos/push-1000n.mp4?v=title-hierarchy-v12" aria-label="1000牛扰动下SuperMimic、PartyMimic与Stable DobotMimic完整闭环对照" data-aria-label-en="Closed-loop comparison under 1000 N push across SuperMimic, PartyMimic, and Stable DobotMimic"></video>
+      <figcaption><span lang="zh-CN">SuperMimic：6.72 s 重新站起，6.88 s 恢复姿态与关节跟踪；PartyMimic：未达到倒地判据；Stable DobotMimic：5.92 s 重新站起，8.12 s 恢复姿态与关节跟踪。</span><span lang="en">SuperMimic: stands up at 6.72 s, recovers orientation and joint tracking at 6.88 s; PartyMimic: did not reach fall criterion; Stable DobotMimic: stands up at 5.92 s, recovers orientation and joint tracking at 8.12 s.</span></figcaption>
     </figure>
   </div>
-  <p class="note">本节为同一动作上的四档推力展示，不能据此推断普遍成功率；推力大小与倒地结果不一定单调。Stable 模型经过额外恢复训练，此处不作相同训练预算的消融比较。</p>
+  <p class="note"><span lang="zh-CN">本节为同一动作上的四档推力展示，不能据此推断普遍成功率；推力大小与倒地结果不一定单调。Stable 模型经过额外恢复训练，此处不作相同训练预算的消融比较。</span><span lang="en">This section demonstrates four push-force levels on a single motion and does not imply general success rates; fall outcomes are not necessarily monotonic in force magnitude. The Stable model undergoes additional recovery training and is not an equal-budget ablation.</span></p>
 
 </section>
   <section id="use">
