@@ -22,6 +22,10 @@ details,
   min-width: 0;
 }
 
+main [id] {
+  scroll-margin-top: 68px;
+}
+
 code {
   overflow-wrap: anywhere;
 }

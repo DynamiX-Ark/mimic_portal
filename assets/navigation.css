@@ -16,18 +16,18 @@ nav.toc {
 }
 
 .nav-inner {
-  max-width: 1120px;
+  max-width: 1260px;
   margin: 0 auto;
   padding: 8px 20px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
@@ -39,11 +39,11 @@ nav.toc {
 
 nav.toc a {
   flex: 0 0 auto;
-  padding: 5px 10px;
+  padding: 5px 8px;
   border-radius: 7px;
   color: var(--nav-ink);
   text-decoration: none;
-  font-size: .875rem;
+  font-size: .85rem;
   font-weight: 550;
   line-height: 1.35;
   transition: color .15s ease, background-color .15s ease, box-shadow .15s ease;
