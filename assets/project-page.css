@@ -1,0 +1,5 @@
+/* Bilingual visibility rules & modern project-page layout styles. */
+html[data-ui-lang="zh"] body [lang="en"],
+html[data-ui-lang="en"] body [lang="zh-CN"] {
+  display: none !important;
+}
