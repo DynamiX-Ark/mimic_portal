@@ -321,6 +321,25 @@ details.method-detail > p {
   color: #15366c;
 }
 
+.comparison-summary-row {
+  grid-template-columns: minmax(0, 1.18fr) repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  white-space: normal;
+  align-items: stretch;
+}
+
+.comparison-summary-row > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 3px 6px;
+  padding: 14px 12px;
+  font-size: clamp(.86rem, 1.05vw, .96rem);
+  line-height: 1.38;
+}
+
 .comparison-summary .method-sonic {
   color: var(--sonic);
 }
