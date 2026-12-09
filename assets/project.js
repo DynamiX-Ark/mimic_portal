@@ -190,7 +190,7 @@ document.querySelector("main")?.addEventListener("click", (event) => {
 window.addEventListener("hashchange", () => linkedExperiment(location.hash)?.scrollIntoView());
 linkedExperiment(location.hash)?.scrollIntoView();
 
-// Dual-Sidebar Chapter Index + Contextual "On this page" TOC
+// Dual-Sidebar Chapter Index + Always-Populated Contextual "On this page" TOC
 const nav = document.querySelector("nav.toc");
 const navLinksHost = nav?.querySelector(".nav-links");
 const pageToc = document.querySelector("aside.page-toc");
@@ -232,6 +232,14 @@ function chapterHeadingLabel(id) {
 }
 
 function collectSubItems(chapterId) {
+  if (chapterId === "top" || chapterId === "highlights") {
+    return [
+      { id: "top", level: 1, label: pickText("项目概览", "Overview") },
+      { id: "hero-video", level: 2, label: pickText("同步回放演示", "Teaser Replay") },
+      { id: "highlights", level: 1, label: pickText("核心结论 (TL;DR)", "Highlights (TL;DR)") },
+      { id: "highlights-cards", level: 2, label: pickText("关键指标速览", "Key Metrics") },
+    ].filter((item) => document.getElementById(item.id));
+  }
   if (chapterId === "method") {
     return [
       { id: "dataset", level: 1, label: visibleLabelFromEl(document.getElementById("dataset-title")) },
@@ -283,6 +291,12 @@ function collectSubItems(chapterId) {
       { id: "robustness-push", level: 1, label: visibleLabelFromEl(document.getElementById("robustness-push")) },
     ].filter((item) => item.label && document.getElementById(item.id));
   }
+  if (chapterId === "use") {
+    return [
+      { id: "use-references", level: 1, label: pickText("开源基座与对照基准", "Baselines & Benchmarks") },
+      { id: "use-scope", level: 1, label: pickText("实验边界与声明", "Scope & Disclaimer") },
+    ].filter((item) => document.getElementById(item.id));
+  }
   return [];
 }
 
@@ -321,7 +335,9 @@ function renderRightToc(chapter) {
     return;
   }
   const items = chapter.subItems;
-  pageTocChapter.textContent = chapter.label;
+  pageTocChapter.textContent = chapter.id === "top" || chapter.id === "highlights"
+    ? pickText("概览与核心结论", "Overview & Highlights")
+    : chapter.label;
   if (!items.length) {
     pageTocInner.hidden = true;
     pageTocNav.replaceChildren();
@@ -346,7 +362,7 @@ function updateRightScrollspy() {
   if (!subLinks.length || !pageToc) return;
   let active = 0;
   subTargets.forEach((target, idx) => {
-    if (target && target.getBoundingClientRect().top < 120) active = idx;
+    if (target && target.getBoundingClientRect().top < 150) active = idx;
   });
   if (active === activeSubIndex) return;
   subLinks.forEach((link, idx) => {
@@ -386,7 +402,6 @@ function buildNavigation() {
   }
 
   navLinksHost.replaceChildren(...nodes);
-  navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
   activeChapterIndex = -1;
   updateScrollspy(true);
 }
@@ -401,7 +416,7 @@ function updateScrollspy(forceRenderRight = false) {
       mobileLayout.matches && navLinksHost.scrollWidth > navLinksHost.clientWidth + 1
     );
   }
-  const threshold = mobileLayout.matches ? 140 : 120;
+  const threshold = mobileLayout.matches ? 140 : 150;
   let active = 0;
   chapterEntries.forEach((entry, index) => {
     if (entry.target.getBoundingClientRect().top < threshold) active = index;
@@ -421,8 +436,13 @@ function updateScrollspy(forceRenderRight = false) {
     } else if (!mobileLayout.matches) {
       keepVisibleInScroller(nav, chapterLinks[active]);
     }
+    const prevId = chapterEntries[activeChapterIndex]?.id;
+    const nextId = chapterEntries[active]?.id;
+    const sameLandingGroup = (prevId === "top" || prevId === "highlights") && (nextId === "top" || nextId === "highlights");
     activeChapterIndex = active;
-    renderRightToc(chapterEntries[active]);
+    if (forceRenderRight || !sameLandingGroup) {
+      renderRightToc(chapterEntries[active]);
+    }
   }
   updateRightScrollspy();
 }

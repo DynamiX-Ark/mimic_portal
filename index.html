@@ -26,11 +26,20 @@
   <script defer src="assets/video-autoplay.js?v=viewport-v1"></script>
 </head>
 <body>
-<nav class="toc" aria-label="目录" data-aria-label-en="Table of Contents">
-  <div class="toc-header">
+<div class="site-topbar">
+  <div class="site-topbar-inner">
     <a class="brand" href="#top"><span>Mimic</span>Portal</a>
-    <button type="button" class="lang-toggle" data-lang-toggle aria-label="切换中英文" data-aria-label-en="Switch language (ZH / EN)" aria-pressed="false"><span class="lang-opt lang-opt-zh">中</span><span class="lang-sep">/</span><span class="lang-opt lang-opt-en">EN</span></button>
+    <div class="topbar-actions">
+      <button type="button" class="lang-toggle" data-lang-toggle aria-label="切换中英文" data-aria-label-en="Switch language (ZH / EN)" aria-pressed="false"><span class="lang-opt lang-opt-zh">中</span><span class="lang-sep">/</span><span class="lang-opt lang-opt-en">EN</span></button>
+      <a class="topbar-github" href="https://github.com/DynamiX-Loop/mimic_portal" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库" data-aria-label-en="GitHub Repository">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+    </div>
   </div>
+</div>
+<div class="page-shell">
+<nav class="toc" aria-label="目录" data-aria-label-en="Table of Contents">
+  <p class="toc-title"><span lang="zh-CN">目录</span><span lang="en">Table of Contents</span></p>
   <div class="nav-links"></div>
 </nav>
 <div class="page-center">
@@ -43,7 +52,7 @@
     <a class="secondary-link" href="#results"><span lang="zh-CN">评测结果</span><span lang="en">Results</span></a>
     <a class="secondary-link" href="#videos"><span lang="zh-CN">推理视频</span><span lang="en">Videos</span></a>
   </div>
-  <div class="hero-teaser">
+  <div class="hero-teaser" id="hero-video">
     <video autoplay muted loop playsinline preload="metadata" poster="videos/library-back-somersault.jpg?v=title-hierarchy-v12" src="videos/library-back-somersault.mp4?v=title-hierarchy-v12" aria-label="Dobot Lumo 后空翻三模型同步闭环回放展示" data-aria-label-en="Dobot Lumo back somersault closed-loop replay across SuperMimic, PartyMimic, and DobotMimic"></video>
     <p class="hero-teaser-caption"><span lang="zh-CN">Dobot Lumo 后空翻同步闭环回放：左 SuperMimic（红）、中 PartyMimic（黄）、右 DobotMimic（蓝）。</span><span lang="en">Dobot Lumo back somersault synchronized closed-loop replay: SuperMimic (red), PartyMimic (yellow), and DobotMimic (blue).</span></p>
   </div>
@@ -52,7 +61,7 @@
 <section id="highlights">
   <h2 id="highlights-title"><span lang="zh-CN">核心结论</span><span lang="en">Highlights</span></h2>
   <p class="tldr-callout"><strong>TL;DR:</strong> <span lang="zh-CN">通过在 Dobot Lumo 上开展 137 个模型、126 项配对消融，我们定位出批量 FK、LayerNorm、参考根姿态与奖励权重等关键杠杆，构建了 <strong>DobotMimic</strong>——相比 SuperMimic 将 Link 与 Root 位置误差分别降低 45.5% 与 49.5%，同时在 Unitree G1 的 40 条 LAFAN1 轨迹上以 1.90 GPU·h（对比 SONIC 的 18,563 GPU·h）将 Joint RMSE 降低 61.0%。</span><span lang="en">Through 137 models and 126 paired ablations on Dobot Lumo, we identify key levers across batched FK, LayerNorm, reference root orientation, and reward weighting to build <strong>DobotMimic</strong>—reducing link and root position errors by 45.5% and 49.5% over SuperMimic, while cutting G1 Joint RMSE by 61.0% across 40 LAFAN1 clips using 1.90 GPU·h vs. SONIC's 18,563 GPU·h.</span></p>
-  <div class="hero-highlights" aria-label="核心研究结论" data-aria-label-en="Key research highlights">
+  <div class="hero-highlights" id="highlights-cards" aria-label="核心研究结论" data-aria-label-en="Key research highlights">
     <article class="hero-highlight">
       <span class="hero-highlight-kicker"><span lang="zh-CN">系统消融规模</span><span lang="en">Ablation Scale</span></span>
       <strong class="hero-highlight-value"><span lang="zh-CN">137 模型 · 126 消融</span><span lang="en">137 Models · 126 Ablations</span></strong>
@@ -596,10 +605,14 @@
 </section>
   <section id="use">
   <h2 id="use-title" data-nav-en="Reproducibility"><span lang="zh-CN">复现与数据</span><span lang="en">Reproducibility &amp; Data</span></h2>
+  <div id="use-references">
   <p lang="zh-CN">本研究基于 <a href="https://github.com/HybridRobotics/supermimic" target="_blank" rel="noopener noreferrer">SuperMimic</a> 与 <a href="https://github.com/Roboparty/PartyMimic" target="_blank" rel="noopener noreferrer">PartyMimic</a> 的开源实现开展 Dobot Lumo 机器人适配、系统消融与对照评测，并参考 <a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC（arXiv:2511.07820）</a> 官方发布权重与公开训练配置进行跨路线对照。</p>
   <p lang="en">This study builds upon the open-source implementations of <a href="https://github.com/HybridRobotics/supermimic" target="_blank" rel="noopener noreferrer">SuperMimic</a> and <a href="https://github.com/Roboparty/PartyMimic" target="_blank" rel="noopener noreferrer">PartyMimic</a> for Dobot Lumo adaptation, systematic ablations, and comparative evaluation, and references the official released weights and public training configurations of <a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC (arXiv:2511.07820)</a> for cross-paradigm benchmarking.</p>
+  </div>
+  <div id="use-scope">
   <p lang="zh-CN">模型能力与训练数据密切相关。本页面实验均在受控仿真条件下开展对比，结果仅供参考，不作为评价不同框架整体优劣的依据。</p>
   <p lang="en">Model capabilities depend closely on the training data. All experiments on this page are evaluated under controlled simulation settings for reference only, and should not be taken as a general ranking of the underlying frameworks.</p>
+  </div>
 
 </section>
 </main>
@@ -607,13 +620,14 @@
 <noscript><p><span lang="zh-CN">启用 JavaScript 后显示结果表。图表与逐动作数据可以直接查看。</span><span lang="en">Enable JavaScript to display interactive result tables. Figures and per-motion data remain viewable.</span></p></noscript>
 </div>
 <aside class="page-toc" aria-label="本节内容" data-aria-label-en="On this page">
-  <div class="page-toc-inner" hidden>
+  <div class="page-toc-inner">
     <div class="page-toc-heading">
-      <span class="page-toc-kicker"><span lang="zh-CN">本节内容</span><span lang="en">On this page</span></span>
+      <span class="page-toc-kicker"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="11" y2="8"/><line x1="2" y1="12" x2="13" y2="12"/></svg><span lang="zh-CN">本节内容</span><span lang="en">On this page</span></span>
       <strong class="page-toc-chapter"></strong>
     </div>
     <nav class="page-toc-nav" aria-label="本节目录" data-aria-label-en="Section items"></nav>
   </div>
 </aside>
+</div>
 </body>
 </html>
