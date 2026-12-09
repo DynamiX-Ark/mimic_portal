@@ -25,9 +25,21 @@
     let sortedColumn = null;
 
     const ensureSnapshot = () => {
-      const stale = original.some(({ body, rows }) => (rows.length && rows[0].parentNode !== body) || (!rows.length && body.rows.length));
-      if (stale) {
+      if (sortedColumn === null) {
+        const changed =
+          original.some(({ body, rows }) => rows.length !== body.rows.length || rows.some((r, i) => r !== body.rows[i]));
+        if (changed) {
+          original = [...table.tBodies].map((body) => ({ body, rows: [...body.rows] }));
+        }
+        return;
+      }
+      // Only re-snapshot while sorted if an external script completely replaced tbody rows.
+      const replaced = original.some(
+        ({ body, rows }) => rows.length > 0 && rows.every((r) => r.parentNode !== body) && body.rows.length > 0
+      );
+      if (replaced) {
         original = [...table.tBodies].map((body) => ({ body, rows: [...body.rows] }));
+        sortedColumn = null;
       }
     };
 

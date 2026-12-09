@@ -222,6 +222,7 @@ function buildTopNavbar() {
     items.push(link);
   }
   navLinksHost.replaceChildren(...items);
+  navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
   navLinks = items;
   navTargets = navLinks.map((link) => document.getElementById(link.hash.slice(1)));
   lastActive = -1;
@@ -230,6 +231,9 @@ function buildTopNavbar() {
 
 function updateScrollspy() {
   if (!navLinks.length) return;
+  if (navLinksHost) {
+    navLinksHost.classList.toggle("is-scrollable", navLinksHost.scrollWidth > navLinksHost.clientWidth + 1);
+  }
   let active = 0;
   navTargets.forEach((target, index) => {
     if (target && target.getBoundingClientRect().top < 140) active = index;

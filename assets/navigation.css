@@ -35,6 +35,12 @@ nav.toc {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+.nav-links.is-scrollable {
+  padding-inline: 10px;
+  scroll-padding-inline: 14px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
 .nav-links::-webkit-scrollbar { display: none; }
 
 nav.toc a {

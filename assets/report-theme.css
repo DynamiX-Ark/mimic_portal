@@ -20,7 +20,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-code, pre, .sonic-mono {
+code, pre {
   font-family: "JetBrains Mono", "Noto Sans Mono CJK SC", "DejaVu Sans Mono", ui-monospace, monospace;
 }
 
