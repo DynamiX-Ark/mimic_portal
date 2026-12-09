@@ -1,18 +1,20 @@
 /* Dobot-inspired blue and white navigation; report result colors stay independent. */
 nav.toc {
   --nav-blue: #0039c8;
-  --nav-ink: #223956;
+  --nav-ink: #1e3350;
   --nav-light: #edf3ff;
   --red: var(--nav-blue);
   background: #fff;
   border-color: #dce5f2;
   scrollbar-color: #b8c8e5 #fff;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 nav.toc a {
   color: var(--nav-ink);
-  transition: color .15s ease, background-color .15s ease;
+  transition: color .15s ease, background-color .15s ease, transform .15s ease;
 }
-nav.toc a.sub { color: #586d88; }
+nav.toc a.sub { color: #546985; }
 nav.toc a:hover {
   color: var(--nav-blue);
   background: var(--nav-light);
@@ -20,7 +22,8 @@ nav.toc a:hover {
 nav.toc a.on {
   background: var(--nav-blue);
   color: #fff;
-  font-weight: 600;
+  font-weight: 650;
+  box-shadow: 0 2px 8px rgba(0, 57, 200, .18);
 }
 nav.toc a:focus-visible {
   outline: 2px solid var(--nav-blue);
@@ -31,12 +34,16 @@ nav.toc a.brand span,
 nav.toc a.brand.on {
   color: var(--nav-blue);
   background: transparent;
+  box-shadow: none;
 }
 @media (min-width: 1180px) {
-  nav.toc { border-top: 4px solid var(--nav-blue); }
+  nav.toc {
+    border-top: 4px solid var(--nav-blue);
+    box-shadow: 1px 0 0 #e4ecf8;
+  }
   nav.toc a.brand {
-    padding-bottom: 18px;
-    margin-bottom: 18px;
+    padding-bottom: 16px;
+    margin-bottom: 14px;
     border-bottom: 1px solid #dce5f2;
     border-radius: 0;
     letter-spacing: -.02em;
@@ -44,14 +51,28 @@ nav.toc a.brand.on {
 }
 
 /* Keep numbering separate and balance long labels instead of orphaning one glyph. */
-nav.toc a:has(.toc-number) { display: flex; gap: .4em; align-items: baseline; }
-.toc-number { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+nav.toc a:has(.toc-number) { display: flex; gap: .45em; align-items: baseline; }
+.toc-number {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: .84;
+}
 .toc-label { min-width: 0; text-wrap: balance; word-break: normal; overflow-wrap: normal; }
 @media (min-width: 1180px) {
-  body { padding-left: 260px; }
-  nav.toc { width: 260px; }
+  body { padding-left: 264px; }
+  nav.toc { width: 264px; }
   nav.toc a.sub { padding-left: 18px; }
 }
 @media (max-width: 1179px) {
+  nav.toc {
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, .94);
+  }
   nav.toc a.sub:has(.toc-number) { display: none; }
+}
+@media (forced-colors: active) {
+  nav.toc a.on {
+    outline: 2px solid Highlight;
+  }
 }

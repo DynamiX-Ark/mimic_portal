@@ -3,17 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MimicPortal 项目主页 — Dobot Lumo 的 SuperMimic 全身动作跟踪报告，137 个模型、126 项消融和固定物理评估。">
+  <meta name="description" content="MimicPortal 项目主页 — Dobot Lumo 的 SuperMimic 全身动作跟踪研究报告（137 个模型、126 项消融）及 SuperMimic（DobotMimic）与 SONIC 跨路线对照评测。">
   <title>MimicPortal｜Dobot Lumo 全身动作跟踪研究报告</title>
   <link rel="stylesheet" href="assets/partymimic.css?v=table-legend-v3">
-  <link rel="stylesheet" href="assets/report-theme.css?v=push-headings-v11">
-  <link rel="stylesheet" href="assets/navigation.css?v=balanced-wrap-v10">
+  <link rel="stylesheet" href="assets/report-theme.css?v=sonic-refine-v1">
+  <link rel="stylesheet" href="assets/navigation.css?v=sonic-refine-v1">
   <script defer src="data/report.js?v=h020-joint030-step-v1"></script>
   <script defer src="data/ablation-sections.js?v=flat110-20261130"></script>
   <script defer src="data/ablation-methods.js?v=flat110-20261130"></script>
   <script defer src="data/partymimic-comparison.js?v=h020-joint030-step-v1"></script>
+  <script defer src="data/sonic-comparison.js?v=sonic-v1"></script>
   <script defer src="assets/project.js?v=balanced-wrap-v10"></script>
-<script defer src="assets/framework-diagrams.js"></script><script defer src="assets/table-sorting.js"></script><script defer src="assets/video-autoplay.js?v=viewport-v1"></script></head>
+  <script defer src="assets/framework-diagrams.js"></script>
+  <script defer src="assets/sonic-comparison.js?v=sonic-v1"></script>
+  <script defer src="assets/table-sorting.js"></script>
+  <script defer src="assets/video-autoplay.js?v=viewport-v1"></script>
+</head>
 <body>
 <nav class="toc" aria-label="目录">
   <a class="brand" href="#top"><span>Mimic</span>Portal</a>
@@ -46,18 +51,46 @@
   <a href="#robustness">拓展：抗扰动与自恢复</a>
   <a class="sub" href="#robustness-motion">失稳与恢复对比</a>
   <a class="sub" href="#robustness-push">四档推力对照</a>
+  <a href="#sonic-comparison">SuperMimic vs. SONIC</a>
+  <a class="sub" href="#sonic-accuracy">G1 跟踪精度对照</a>
+  <a class="sub" href="#sonic-replays">Dobot Lumo 配对回放</a>
+  <a class="sub" href="#sonic-convergence">训练预算与收敛</a>
+  <a class="sub" href="#sonic-protocol">评测口径与参考来源</a>
   <a href="#use">复现与数据</a>
 </nav>
 <header id="top">
-  <p class="eyebrow">MimicPortal · Project Page</p>
+  <p class="eyebrow">MimicPortal · Study Report &amp; Benchmark</p>
   <h1><span>Dobot Lumo</span> 全身动作跟踪</h1>
-  <p class="tagline">基于 120 组配对消融，在 Dobot Lumo 上研究全身跟踪的训练效率、精度和动作覆盖。</p>
+  <p class="tagline">基于 120 组配对消融系统研究 SuperMimic 可微世界模型与 BPTT 架构的训练效率、精度与覆盖，并补充与 SONIC 路线的跨范式对照评测。</p>
   <div class="links">
     <a href="https://github.com/DynamiX-Loop/mimic_portal" target="_blank" rel="noopener noreferrer">GitHub · MimicPortal</a>
+    <a class="mob sonic-jump-pill" href="#sonic-comparison">SuperMimic vs. SONIC</a>
     <a class="mob" href="#results">评测对照</a>
     <a class="mob" href="#videos">推理视频</a>
     <a class="mob" href="#recipe">推荐优化方向</a>
     <a class="mob" href="#use">复现</a>
+  </div>
+  <div class="hero-highlights" aria-label="核心研究结论">
+    <article class="hero-highlight">
+      <span class="hero-highlight-kicker">系统消融规模</span>
+      <strong class="hero-highlight-value">137 模型 · 126 消融</strong>
+      <span class="hero-highlight-detail">92.12 小时分层动作库 · 110 条平地测试集统一复评</span>
+    </article>
+    <article class="hero-highlight">
+      <span class="hero-highlight-kicker">DobotMimic vs. SuperMimic</span>
+      <strong class="hero-highlight-value">−45.5% Link 误差</strong>
+      <span class="hero-highlight-detail">Root 位置误差 −49.5%，30k 训练耗时缩短 9.7%</span>
+    </article>
+    <article class="hero-highlight hero-highlight--sonic">
+      <span class="hero-highlight-kicker">DobotMimic vs. SONIC（G1）</span>
+      <strong class="hero-highlight-value">−61.0% Joint RMSE</strong>
+      <span class="hero-highlight-detail">40 条 LAFAN1 轨迹中 36 条误差更低（0.1387 vs. 0.3554 rad）</span>
+    </article>
+    <article class="hero-highlight hero-highlight--sonic">
+      <span class="hero-highlight-kicker">跨范式算力效率</span>
+      <strong class="hero-highlight-value">1.90 vs. 18,563 GPU·h</strong>
+      <span class="hero-highlight-detail">单卡 1.90 h（2.10 亿步）对比 128 卡 145.02 h（5,228.20 亿步）</span>
+    </article>
   </div>
 </header>
 <main>
@@ -447,9 +480,161 @@
   </div>
   <p class="note">本节为同一动作上的四档推力展示，不能据此推断普遍成功率；推力大小与倒地结果不一定单调。Stable 模型经过额外恢复训练，此处不作相同训练预算的消融比较。</p>
 
+  <section id="sonic-comparison" class="sonic-section" aria-labelledby="sonic-comparison-title">
+    <h2 id="sonic-comparison-title">跨路线对比：SuperMimic（DobotMimic）vs. SONIC</h2>
+    <div class="sonic-context-bar" aria-label="评测背景标签">
+      <span class="sonic-context-pill">SuperMimic 可微世界模型 + BPTT vs. SONIC 大规模 PPO</span>
+      <span class="sonic-context-pill">Unitree G1 · 29 自由度 · 40 条 LAFAN1 外部轨迹</span>
+      <span class="sonic-context-pill">Dobot Lumo · 4 组同轨迹配对回放</span>
+    </div>
+    <p>前文系统消融了 SuperMimic 体系内部的模块化改进。本节进一步将基于该体系的 <strong>DobotMimic</strong> 与 NVIDIA 大规模无模型强化学习基座方案 <strong>SONIC</strong>（<code>sonic_release</code>）置于同一平地仿真条件（5 ms 物理步长、50 Hz 控制、首帧复位、关闭域随机化与扰动）下对照，从跟踪精度、动作类别覆盖与训练算力预算三个维度比较两种技术路线。</p>
+
+    <div class="sonic-headline">
+      <div class="sonic-model-comparison">
+        <article class="sonic-model-summary dobotmimic">
+          <div class="sonic-model-head">
+            <h4 class="sonic-model-title">DobotMimic</h4>
+            <span class="sonic-model-version">20k 权重 · SuperMimic 路线</span>
+          </div>
+          <p class="sonic-model-subtitle">单卡从零训练 · BONES-SEED 288.42 h · 9.21 M 参数</p>
+          <dl>
+            <div><dt>整段 Joint RMSE</dt><dd><strong id="sonic-headline-dobot">0.1387</strong> <small>rad</small></dd></div>
+            <div><dt>训练耗时</dt><dd><strong id="sonic-headline-dobot-hours">1.90</strong> <small>小时</small><p>1 张 GPU（1.898 GPU·h）</p></dd></div>
+          </dl>
+        </article>
+        <article class="sonic-model-summary sonic">
+          <div class="sonic-model-head">
+            <h4 class="sonic-model-title">SONIC</h4>
+            <span class="sonic-model-version">发布权重 · 无模型 PPO</span>
+          </div>
+          <p class="sonic-model-subtitle">官方发布 <code>sonic_release</code> · 14.42 M 参数</p>
+          <dl>
+            <div><dt>整段 Joint RMSE</dt><dd><strong id="sonic-headline-sonic">0.3554</strong> <small>rad</small></dd></div>
+            <div><dt>训练耗时</dt><dd><strong id="sonic-headline-sonic-hours">145.02</strong> <small>小时</small><p>128 张 GPU（18,563 GPU·h）</p></dd></div>
+          </dl>
+        </article>
+      </div>
+      <aside class="sonic-result-summary" aria-label="DobotMimic 相对 SONIC 的 G1 跟踪评测结果">
+        <p><span>平均 Joint RMSE 降幅</span><strong class="sonic-big-stat" id="sonic-joint-reduction">−61.0%</strong></p>
+        <div class="sonic-coverage-row">
+          <p><span>误差更低轨迹</span><strong id="sonic-better-count">36 / 40</strong></p>
+          <p><span>GPU·h 算力差距</span><strong id="sonic-budget-ratio">~9,778×</strong></p>
+        </div>
+      </aside>
+    </div>
+
+    <h3 id="sonic-accuracy">跟踪精度对照（Unitree G1 · 40 条 LAFAN1 轨迹）</h3>
+    <p>同一平地仿真条件下对 40 条外部 LAFAN1 轨迹逐条等权计算整段 29 关节位置 RMSE。点击右侧分类表中的任意行，或通过下拉菜单筛选，可在散点图中单独查看该类动作的误差分布。</p>
+    <div class="sonic-panel">
+      <div class="sonic-paired-layout">
+        <figure class="sonic-figure">
+          <div class="sonic-figure-head">
+            <h4 class="sonic-figure-title">逐轨迹 Joint RMSE 散点对照</h4>
+            <select id="sonic-clip-group" class="sonic-select" aria-label="按动作类型筛选散点图">
+              <option value="">全部动作</option>
+            </select>
+          </div>
+          <div class="sonic-legend" aria-label="散点图图例">
+            <span><i class="sonic-dot sonic-dot-blue"></i>DobotMimic 误差更低（对角线下方）</span>
+            <span><i class="sonic-diamond-warm"></i>SONIC 误差更低（对角线上方）</span>
+          </div>
+          <div id="sonic-clip-chart" aria-label="两模型在同一轨迹上的 Joint RMSE 散点对照"></div>
+          <p class="sonic-chart-status" id="sonic-clip-status" role="status"></p>
+        </figure>
+        <div class="sonic-table-side">
+          <div class="sonic-table-caption">按动作类型汇总 · Joint RMSE（rad）</div>
+          <div class="scroll" tabindex="0" role="region" aria-label="按动作类型汇总">
+            <table id="sonic-precision">
+              <thead><tr><th scope="col">动作类型</th><th scope="col" class="n">轨迹数</th><th scope="col" class="n sonic-col">SONIC</th><th scope="col" class="n dobot-col">DobotMimic</th><th scope="col" class="n">相对 SONIC</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="sonic-side-note">DobotMimic 在全部 6 个动作大类中均值均低于 SONIC，其中跑步 / 冲刺降幅达 84.4%，倒地与起身降幅达 59.8%；仅 4 条局部样本（<code>dance2_subject4</code>、<code>fightAndSports1_subject1</code>、<code>walk2_subject3</code>、<code>walk3_subject4</code>）中 SONIC 误差更低。</p>
+        </div>
+      </div>
+      <details class="sonic-panel-details" id="sonic-clips">
+        <summary>查看 40 条逐轨迹误差明细（按 DobotMimic 相对 SONIC 的误差变化排序）</summary>
+        <div class="scroll sonic-clip-scroll" tabindex="0" role="region" aria-label="40 条逐轨迹误差表">
+          <table id="sonic-clip-list">
+            <thead><tr><th scope="col">轨迹</th><th scope="col">动作类型</th><th scope="col" class="n">时长</th><th scope="col" class="n sonic-col">SONIC（rad）</th><th scope="col" class="n dobot-col">DobotMimic（rad）</th><th scope="col" class="n">变化（rad）</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="sonic-static-fig-link">静态高清汇总图：<a href="figures/sonic-vs-dobot-scatter.png?v=sonic-v1" target="_blank">查看逐轨迹散点与分类均值柱状图（PNG）</a></p>
+    </div>
+
+    <h3 id="sonic-replays">Dobot Lumo 配对回放</h3>
+    <p>在 <strong>Dobot Lumo</strong> 上以同一参考首帧同步闭环回放代表性动作。每段视频左侧为 <span class="sonic-col">SONIC</span>、右侧为 <span class="dobot-col">DobotMimic</span>，半透明蓝色模型为参考动作。</p>
+    <div id="sonic-replay-grid" class="sonic-replay-grid"></div>
+
+    <h3 id="sonic-convergence">训练预算与收敛曲线</h3>
+    <p>使用同一组 40 条 G1 LAFAN1 轨迹评测 DobotMimic 从 1k 至 20k 的训练检查点，并与 SONIC 官方发布权重（128 GPU · 5,228.20 亿仿真控制步）对照。可切换“检查点（线性）”与“全预算（对数）”坐标视图。</p>
+    <div class="sonic-panel">
+      <div class="sonic-paired-layout">
+        <figure class="sonic-figure">
+          <div class="sonic-figure-head">
+            <h4 class="sonic-figure-title">Joint RMSE 随训练预算变化</h4>
+            <div class="sonic-segmented" role="group" aria-label="训练预算图范围">
+              <button type="button" data-sonic-budget="focus" aria-pressed="true">检查点</button>
+              <button type="button" data-sonic-budget="full" aria-pressed="false">全预算</button>
+            </div>
+          </div>
+          <div class="sonic-legend" aria-label="收敛曲线图例">
+            <span><i class="sonic-dot sonic-dot-blue"></i>DobotMimic 检查点</span>
+            <span><i class="sonic-dash"></i>SONIC 发布权重（0.3554 rad）</span>
+          </div>
+          <div id="sonic-node-chart" aria-label="DobotMimic 各检查点与 SONIC 发布权重的整段关节位置 RMSE"></div>
+          <p class="sonic-chart-status" id="sonic-convergence-line"></p>
+        </figure>
+        <div class="sonic-table-side">
+          <div class="sonic-table-caption">训练耗时、显存与仿真步开销</div>
+          <div class="scroll" tabindex="0" role="region" aria-label="训练耗时与资源">
+            <table id="sonic-resources">
+              <thead><tr><th scope="col">项目</th><th scope="col" class="n dobot-col">DobotMimic</th><th scope="col" class="n sonic-col">SONIC</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="sonic-side-note">DobotMimic 计至 20k（单卡均值利用率 89.1%、板卡均值功耗 407.8 W、约耗电 0.774 kWh），SONIC 取官方发布训练记录。两者训练数据、硬件与计时口径不同，结果仅供技术路线对照参考。</p>
+        </div>
+      </div>
+      <details class="sonic-panel-details" open>
+        <summary>查看各检查点的训练预算与整段 Joint RMSE</summary>
+        <div class="scroll" tabindex="0" role="region" aria-label="各检查点的训练预算和误差">
+          <table id="sonic-milestones">
+            <thead><tr><th scope="col">检查点</th><th scope="col" class="n">训练耗时（h）</th><th scope="col" class="n">GPU·h</th><th scope="col" class="n">仿真控制步</th><th scope="col" class="n">Joint RMSE（rad）</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="sonic-static-fig-link">静态高清汇总图：<a href="figures/sonic-vs-dobot-convergence.png?v=sonic-v1" target="_blank">查看检查点收敛与全预算对数对比图（PNG）</a></p>
+    </div>
+
+    <h3 id="sonic-protocol">评测口径与参考来源</h3>
+    <div class="sonic-protocol-card">
+      <dl class="sonic-protocol-grid">
+        <div><dt>训练与权重</dt><dd>DobotMimic 在 G1 上从零训练，使用 BONES-SEED 的 142,220 条动作（含镜像），转换至 50 Hz 后共 288.42 小时；SONIC 使用 NVIDIA 发布的 <code>sonic_release</code> 权重。</dd></div>
+        <div><dt>仿真条件</dt><dd>同一平地场景与 PD 参数，物理步长 5 ms（200 Hz），控制频率 50 Hz；按参考首帧的位姿和速度初始化，关闭外部扰动、执行延迟与域随机化。</dd></div>
+        <div><dt>整段 Joint RMSE</dt><dd>对每条轨迹，逐控制步比较执行后 29 个受控关节的实际位置与参考位置，汇总整段平方误差并取均值开方（rad），40 条轨迹等权平均。</dd></div>
+        <div><dt>测试数据边界</dt><dd>40 条 LAFAN1 轨迹均为 DobotMimic 的外部未见数据；SONIC 公开权重训练集与这些轨迹的重合情况未知。</dd></div>
+      </dl>
+      <h4 class="sonic-ref-heading">论文与公开基准参考</h4>
+      <ul class="sonic-paper-list">
+        <li>训练预算图参考 SONIC 图 2 的 GPU·h 横轴设计：<a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC 论文（arXiv:2511.07820）</a></li>
+        <li>发布权重基准线参考 SuperMimic 图 3 与附录 F：<a href="https://arxiv.org/abs/2610.28480" target="_blank" rel="noopener noreferrer">SuperMimic 论文（arXiv:2610.28480）</a> · <a href="https://supermimic.github.io/" target="_blank" rel="noopener noreferrer">项目页</a></li>
+      </ul>
+      <div class="sonic-source-chips" aria-label="外部数据与源码链接">
+        <a href="https://huggingface.co/datasets/bones-studio/seed" target="_blank" rel="noopener noreferrer">BONES-SEED 数据集</a>
+        <a href="https://huggingface.co/nvidia/GEAR-SONIC/tree/main/sonic_release" target="_blank" rel="noopener noreferrer">SONIC 权重与配置</a>
+        <a href="https://github.com/NVlabs/GR00T-WholeBodyControl/blob/main/gear_sonic/trl/trainer/ppo_trainer.py" target="_blank" rel="noopener noreferrer">SONIC 计时源码</a>
+        <a href="https://nvlabs.github.io/GR00T-WholeBodyControl/user_guide/training.html" target="_blank" rel="noopener noreferrer">SONIC 官方训练指南</a>
+      </div>
+    </div>
+  </section>
+
   <h2 id="use">复现与数据</h2>
-  <p>本研究基于 <a href="https://github.com/HybridRobotics/supermimic" target="_blank" rel="noopener noreferrer">SuperMimic</a> 与 <a href="https://github.com/Roboparty/PartyMimic" target="_blank" rel="noopener noreferrer">PartyMimic</a> 的开源实现开展 Dobot Lumo 机器人适配、系统消融与对照评测。</p>
-  <p>模型能力与训练数据密切相关。本页面实验均在相同数据集与受控条件下开展对比，结果仅供参考，不作为评价不同框架整体优劣的依据。</p>
+  <p>本研究基于 <a href="https://github.com/HybridRobotics/supermimic" target="_blank" rel="noopener noreferrer">SuperMimic</a> 与 <a href="https://github.com/Roboparty/PartyMimic" target="_blank" rel="noopener noreferrer">PartyMimic</a> 的开源实现开展 Dobot Lumo 机器人适配、系统消融与对照评测，并参考 <a href="https://arxiv.org/abs/2511.07820" target="_blank" rel="noopener noreferrer">SONIC（arXiv:2511.07820）</a> 官方发布权重与公开训练配置进行跨路线对照。</p>
+  <p>模型能力与训练数据密切相关。本页面实验均在受控仿真条件下开展对比，结果仅供参考，不作为评价不同框架整体优劣的依据。</p>
 
   <footer><a href="https://github.com/DynamiX-Loop/mimic_portal" target="_blank" rel="noopener noreferrer">MimicPortal GitHub</a> · <a href="#top">返回顶部</a></footer>
 </main>
