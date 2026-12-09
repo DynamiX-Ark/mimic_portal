@@ -1,0 +1,312 @@
+/* Reusable delta-figure bar chart & SONIC interactive chart styles. */
+.delta-figure {
+  min-width: 0;
+  margin: 12px 0 8px;
+}
+
+.delta-figure-card {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink, #172b46);
+}
+
+.delta-figure-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink, #172b46);
+}
+
+.delta-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.delta-legend-swatch {
+  display: block;
+  width: 28px;
+  height: 10px;
+  flex: 0 0 auto;
+  border-radius: 1px;
+}
+
+.delta-figure-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.delta-group-label {
+  fill: var(--ink, #172b46);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.delta-axis-tick {
+  fill: var(--mute, #52647a);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta-axis-caption {
+  fill: var(--ink, #172b46);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.delta-value-label {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta-value-label--good {
+  fill: var(--good, #b71c1c);
+}
+
+.delta-value-label--bad {
+  fill: var(--bad, #267758);
+}
+
+.delta-value-label--neutral {
+  fill: var(--mute, #52647a);
+}
+
+.delta-bar {
+  transition: opacity 0.14s ease;
+}
+
+.delta-bar:hover {
+  opacity: 0.88;
+}
+
+@media (max-width: 560px) {
+  .delta-figure-legend {
+    justify-content: flex-start;
+    gap: 5px 12px;
+    font-size: 0.76rem;
+  }
+}
+
+/* Interactive SONIC charts inside expandable study-table details */
+.sonic-chart-box {
+  margin-top: 14px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line, #dbe4f0);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  min-width: 0;
+}
+
+.sonic-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.sonic-chart-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink, #172b46);
+}
+
+.sonic-chart-select,
+.sonic-chart-segmented {
+  color: var(--ink, #172b46);
+  background: var(--bg2, #f4f7fc);
+  border: 1px solid #cfdced;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.sonic-chart-select {
+  padding: 5px 10px;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.sonic-chart-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+}
+
+.sonic-chart-segmented button {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 10px;
+  color: var(--mute, #52647a);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sonic-chart-segmented button[aria-pressed="true"] {
+  color: #ffffff;
+  background: var(--brand-blue, #0039c8);
+}
+
+.sonic-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 6px;
+  color: var(--mute, #52647a);
+  font-size: 0.78rem;
+}
+
+.sonic-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sonic-legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-blue, #0039c8);
+}
+
+.sonic-legend-diamond {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--sonic, #946127);
+  transform: rotate(45deg);
+}
+
+.sonic-legend-dash {
+  display: inline-block;
+  width: 15px;
+  border-top: 2px dashed var(--sonic, #946127);
+}
+
+.sonic-svg-wrap {
+  position: relative;
+  margin-top: 6px;
+}
+
+.sonic-svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  height: auto;
+}
+
+.sonic-axis-tick {
+  fill: var(--mute, #52647a);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sonic-axis-label {
+  fill: var(--ink, #172b46);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sonic-region-label {
+  fill: var(--brand-blue, #0039c8);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.sonic-ref-label {
+  fill: var(--sonic, #946127);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sonic-ckpt-label {
+  fill: var(--brand-blue, #0039c8);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sonic-pt {
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.sonic-pt:focus-visible {
+  outline: 2px solid var(--brand-blue, #0039c8);
+  outline-offset: 2px;
+}
+
+.sonic-tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  display: grid;
+  gap: 2px;
+  min-width: 175px;
+  max-width: min(260px, 85vw);
+  padding: 8px 10px;
+  border: 1px solid #c6d5ec;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 8px 20px rgba(17, 38, 74, 0.14);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ink, #172b46);
+  font-variant-numeric: tabular-nums;
+}
+
+.sonic-tooltip[hidden] {
+  display: none;
+}
+
+.sonic-tooltip strong {
+  color: var(--brand-blue, #0039c8);
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+
+.sonic-chart-status {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--mute, #52647a);
+}
+
+.sonic-col {
+  color: var(--sonic, #946127);
+  font-weight: 600;
+}
+
+.dobot-col {
+  color: var(--brand-blue, #0039c8);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delta-bar,
+  .sonic-pt {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sonic-chart-box,
+  .sonic-chart-segmented button[aria-pressed="true"] {
+    border: 1px solid CanvasText;
+  }
+}
