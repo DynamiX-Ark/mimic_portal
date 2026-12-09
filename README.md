@@ -1,21 +1,22 @@
 # MimicPortal
 
 <p align="center">
-  <a href="https://dynamix-loop.github.io/mimic_portal/"><img src="https://img.shields.io/badge/Project_Page-dynamix--loop.github.io%2Fmimic__portal-0039c8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="MimicPortal Project Page"></a>
+  <a href="https://dynamix-ark.github.io/mimic_portal/"><img src="https://img.shields.io/badge/Project_Page-dynamix--ark.github.io%2Fmimic__portal-0039c8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="MimicPortal Project Page"></a>
 </p>
 
-**MimicPortal** is DynamiX-Loop's humanoid whole-body motion tracking controller codebase, built on the differentiable world model and BPTT framework introduced by **[SuperMimic](https://github.com/HybridRobotics/supermimic)** (Apache-2.0) via **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License), and informed by our systematic study of **137 models** and **126 paired ablations** on the 29-DoF **Dobot Lumo** humanoid.
+**MimicPortal** is DynamiX Ark's humanoid whole-body motion tracking controller codebase, built on the differentiable world model and BPTT framework introduced by **[SuperMimic](https://github.com/HybridRobotics/supermimic)** (Apache-2.0) via **[PartyMimic](https://github.com/Roboparty/PartyMimic)** (commit `0897936`, MIT License), and informed by our systematic study of **137 models** and **126 paired ablations** on the 29-DoF **Dobot Lumo** humanoid.
 
-- **Project page (interactive study report):** [dynamix-loop.github.io/mimic_portal](https://dynamix-loop.github.io/mimic_portal/)
+- **Project page (interactive study report):** [dynamix-ark.github.io/mimic_portal](https://dynamix-ark.github.io/mimic_portal/)
 - **Large-scale curated dataset:** 92.12 h (11,193 clips) stratified training subset and 110 held-out test clips drawn from 154,277 raw clips across 5 motion sources.
 - **Systematic module ablations:** 10 ablation categories covering execution, training budget, observations, world model, normalization, optimizers, rewards, action interfaces, reset sampling, and randomization/latency.
 - **High tracking precision (`DobotMimic`):** Cuts link position RMSE by **45.5%** vs. SuperMimic and **60.5%** vs. PartyMimic on the common-pass test set.
+- **Cross-paradigm comparison vs. SONIC (`Unitree G1` & `Dobot Lumo`):** Evaluates `DobotMimic` (SuperMimic-style differentiable world model + BPTT) against NVIDIA's `sonic_release` on 40 held-out LAFAN1 G1 clips, cutting mean Joint RMSE by **61.0%** (`0.1387` vs. `0.3554 rad`, lower error on **36/40** clips) with **1.90 h / 1 GPU** vs. **145.02 h / 128 GPUs**.
 - **High-dynamic & push recovery (`Stable DobotMimic`):** Somersault specialist fine-tuning and disturbance-recovery evaluation against 100–1,000 N torso pushes.
 - **Upstream tracking:** Synced with PartyMimic `0897936`; see [`UPSTREAM.md`](UPSTREAM.md) for how upstream changes are tracked and ported.
 
 ## Benchmark Results (Dobot Lumo)
 
-Fixed-physics evaluation across **110 held-out test clips** (200 Hz physics, 50 Hz control, reset to reference frame 0 with action delay, domain randomization, and assist forces disabled). Error metrics are averaged over the **51-clip common-pass set** across all 137 evaluated models ([full protocol & interactive table](https://dynamix-loop.github.io/mimic_portal/#results)):
+Fixed-physics evaluation across **110 held-out test clips** (200 Hz physics, 50 Hz control, reset to reference frame 0 with action delay, domain randomization, and assist forces disabled). Error metrics are averaged over the **51-clip common-pass set** across all 137 evaluated models ([full protocol & interactive table](https://dynamix-ark.github.io/mimic_portal/#results)):
 
 | Method | Training Time (Δ vs SuperMimic) | Pass Rate (110 clips) | Link Pos RMSE (mm) | Root Pos RMSE (mm) | Link Ori RMSE (rad) | Root Ori RMSE (rad) | Joint RMSE (rad) |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -27,13 +28,13 @@ Key comparisons:
 - **DobotMimic vs. SuperMimic:** Link position RMSE **-45.5%** (64.4 vs. 118.1 mm), Root position RMSE **-49.5%** (58.9 vs. 116.8 mm), training time **-9.7%** (191.8 vs. 212.3 min), and +2 passed clips (`95/110` vs. `93/110`).
 - **DobotMimic vs. PartyMimic:** Link position RMSE **-60.5%** (64.4 vs. 162.8 mm) and Root position RMSE **-63.6%** (58.9 vs. 162.0 mm), while PartyMimic trains faster (`-53.7%` vs. SuperMimic) and achieves lower orientation and joint-angle RMSE.
 
-[![Position error vs. training configurations across 137 models](https://dynamix-loop.github.io/mimic_portal/figures/error-vs-training.png)](https://dynamix-loop.github.io/mimic_portal/#results)
+[![Position error vs. training configurations across 137 models](https://dynamix-ark.github.io/mimic_portal/figures/error-vs-training.png)](https://dynamix-ark.github.io/mimic_portal/#results)
 
 <sub>**Fixed evaluation pass criteria:** Every step of all $N-1$ control steps must keep pelvis height deviation $\le 0.20\text{ m}$, projected gravity $z$-component difference $\le 0.8$, finite states/actions, and per-step 29-joint RMSE $\le 0.30\text{ rad}$. All experiments were run on the same dataset under controlled conditions for reference only and do not evaluate overall framework quality outside these settings.</sub>
 
 ## Dataset & Splits
 
-All clips are unified to the 29-DoF Dobot Lumo skeleton at 50 Hz root poses and joint trajectories ([interactive lineage & t-SNE plots](https://dynamix-loop.github.io/mimic_portal/#dataset)):
+All clips are unified to the 29-DoF Dobot Lumo skeleton at 50 Hz root poses and joint trajectories ([interactive lineage & t-SNE plots](https://dynamix-ark.github.io/mimic_portal/#dataset)):
 
 - **Raw dataset:** **154,277 clips (1,468.26 h)** across 5 sources.
 - **Cleaned dataset:** **117,994 clips (969.18 h)** after trimming anomalous start prefixes, removing 2,575 scene-dependent clips, and dropping 33,708 clips containing ~30° joint jumps (without extra smoothing or retargeting).
@@ -50,7 +51,7 @@ All clips are unified to the 29-DoF Dobot Lumo skeleton at 50 Hz root poses and 
 
 ## Key Ablation Findings & Optimization Directions
 
-Selected findings from our 10 ablation categories ([all 126 ablations](https://dynamix-loop.github.io/mimic_portal/#supermimic) and [recommended optimization directions](https://dynamix-loop.github.io/mimic_portal/#recipe)):
+Selected findings from our 10 ablation categories ([all 126 ablations](https://dynamix-ark.github.io/mimic_portal/#supermimic) and [recommended optimization directions](https://dynamix-ark.github.io/mimic_portal/#recipe)):
 
 | Category | Key Measured Finding |
 |---|---|
@@ -65,18 +66,30 @@ Selected findings from our 10 ablation categories ([all 126 ablations](https://d
 
 ## High-Dynamic Flips & Push Robustness
 
-- **Somersault Specialist Evaluation ([videos & error curves](https://dynamix-loop.github.io/mimic_portal/#flip-specialists)):** Fine-tuning 30k checkpoints for 3,000 Actor updates on 407 flip-annotated clips and evaluating on 77 flat-ground flip clips (with the strict 0.30 rad per-step joint RMSE criterion disabled):
+- **Somersault Specialist Evaluation ([videos & error curves](https://dynamix-ark.github.io/mimic_portal/#flip-specialists)):** Fine-tuning 30k checkpoints for 3,000 Actor updates on 407 flip-annotated clips and evaluating on 77 flat-ground flip clips (with the strict 0.30 rad per-step joint RMSE criterion disabled):
   - **SuperMimic:** `56/77` complete flips, `72/77` full-length tracking
   - **DobotMimic:** `51/77` complete flips, `67/77` full-length tracking
   - **PartyMimic:** `50/77` complete flips, `64/77` full-length tracking
-- **Disturbance & Self-Recovery — `Stable DobotMimic` ([videos](https://dynamix-loop.github.io/mimic_portal/#robustness)):** Extending `DobotMimic` with network and recovery-oriented design enables standing back up after lateral-flip instability and recovering from 0.2 s `+X` torso pushes across 100 / 400 / 700 / 1,000 N (automatically returning near the reference trajectory after a 100 N push, and recovering from falls at 700 N and 1,000 N).
+- **Disturbance & Self-Recovery — `Stable DobotMimic` ([videos](https://dynamix-ark.github.io/mimic_portal/#robustness)):** Extending `DobotMimic` with network and recovery-oriented design enables standing back up after lateral-flip instability and recovering from 0.2 s `+X` torso pushes across 100 / 400 / 700 / 1,000 N (automatically returning near the reference trajectory after a 100 N push, and recovering from falls at 700 N and 1,000 N).
+
+## SuperMimic (`DobotMimic`) vs. SONIC
+
+Cross-paradigm comparison between our SuperMimic-style model-based controller (**DobotMimic**, 20k checkpoint trained from scratch on 288.42 h of BONES-SEED G1 data) and NVIDIA's large-scale model-free PPO tracker (**SONIC**, `sonic_release`) under identical flat-ground simulation (5 ms physics, 50 Hz control, reset to reference frame 0, perturbations/delay/DR disabled) across **40 held-out LAFAN1 G1 clips** ([interactive charts, category breakdown & paired replays](https://dynamix-ark.github.io/mimic_portal/#sonic-comparison)):
+
+| Method | Joint RMSE (40 LAFAN1) | Lower-Error Clips | Wall Time / GPUs | Compute Budget (`GPU·h`) | Sim Control Steps | G1 Actor Params |
+|---|---:|---:|---:|---:|---:|---:|
+| SONIC (`sonic_release`) | 0.3554 rad | 4 / 40 | 145.02 h / 128 GPUs | 18,563 GPU·h | 5,228.20 × 10⁸ | 14.42 M |
+| **DobotMimic (20k)** | **0.1387 rad (-61.0%)** | **36 / 40** | **1.90 h / 1 GPU** | **1.898 GPU·h** | **2.10 × 10⁸** | **9.21 M** |
+
+- **Category & checkpoint convergence:** `DobotMimic` lowers mean Joint RMSE in all 6 motion groups (including `-84.4%` on running/sprinting and `-59.8%` on fall-and-get-up), and already outperforms `sonic_release` by the `1k` checkpoint (`0.2498 rad` at `0.154 GPU·h`).
+- **Dobot Lumo paired replays:** Four synchronized Lumo rollouts (`spin-jump`, `clap`, `pick`, `dance`) demonstrate consistent Root and Joint RMSE reductions (`0.081 → 0.043`, `0.130 → 0.026`, `0.079 → 0.020`, `0.129 → 0.048 rad`). Note that training corpora, hardware, and timing definitions differ across the two frameworks; results are provided as a controlled-sim reference.
 
 ## Quick Start (Codebase)
 
 Linux x86_64, an NVIDIA GPU with a CUDA 12.8 driver, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/DynamiX-Loop/mimic_portal.git && cd mimic_portal
+git clone https://github.com/DynamiX-Ark/mimic_portal.git && cd mimic_portal
 uv sync                    # mjlab, MuJoCo Warp, torch 2.9.0 (CUDA 12.8)
 tools/download_data.sh     # G1 description + 40 LAFAN1 G1 clips, RP1 meshes + MJCF, Lumo meshes + MJCF
 ```
@@ -128,12 +141,12 @@ The differentiable world model and BPTT training framework originate from **[Sup
 [supermimic_vibed](https://github.com/zita-ch/supermimic_vibed) and
 [InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack). All three MIT-licensed ancestors and the SuperMimic Apache-2.0 notice are included in
 [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Methods: SuperMimic (Liao et al., arXiv:2610.28480, 2026), SHAC (Xu et al., 2022), BeyondMimic (Liao et al., 2025)
+Methods: SuperMimic (Liao et al., arXiv:2610.28480, 2026), SONIC (arXiv:2511.07820), SHAC (Xu et al., 2022), BeyondMimic (Liao et al., 2025)
 and Muon (Jordan et al., 2024).
 Simulation: [mjlab](https://github.com/mujocolab/mjlab) and [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp).
 Retargeting: [human-humanoid-tools](https://github.com/Roboparty/human-humanoid-tools) (Apache-2.0).
 Robots: Unitree G1 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), BSD-3-Clause), RoboParty RP1
 ([rp1_description](https://github.com/Roboparty/rp1_description)), and Dobot Lumo
-([menagerie_lite](https://github.com/Dynamicx-Loop/menagerie_lite), Apache-2.0).
+([menagerie_lite](https://github.com/DynamiX-Ark/menagerie_lite), Apache-2.0).
 
 Code: MIT ([LICENSE](LICENSE)), with Apache-2.0 notices for SuperMimic included in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Checkpoints, videos, and built motion libraries derived from third-party motion datasets follow their respective dataset licenses (LAFAN1: CC BY-NC-ND 4.0; BONES-SEED: its own license; KungfuAthlete and XtremeMotion: Apache-2.0; MotionDecode: non-commercial terms) and are not covered by the MIT License. The kneeling and crawling clips in [`assets/motions/kneel_crawl`](assets/motions/kneel_crawl) are from PartyMimic under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

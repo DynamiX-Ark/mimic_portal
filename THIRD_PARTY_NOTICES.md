@@ -86,7 +86,7 @@ SOFTWARE.
 
 The Python dependencies (mjlab, MuJoCo, MuJoCo Warp, NVIDIA Warp, PyTorch, matplotlib, Pillow) are installed from
 their own distributions under their own licenses (Apache-2.0, BSD-3-Clause and others) and are not redistributed here.
-The Unitree G1 description (BSD-3-Clause) and Dobot Lumo meshes (`Dynamicx-Loop/menagerie_lite`, Apache-2.0) are
+The Unitree G1 description (BSD-3-Clause) and Dobot Lumo meshes (`DynamiX-Ark/menagerie_lite`, Apache-2.0) are
 downloaded/staged by `tools/download_data.sh`.
 
 The only motion clips in this repository are the 56 kneeling and crawling clips in `assets/motions/kneel_crawl` (G1
