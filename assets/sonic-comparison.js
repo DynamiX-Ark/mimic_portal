@@ -4,7 +4,7 @@
   const data = window.SONIC_COMPARISON;
   if (!data) return;
 
-  const { records, clips, dobotmimic, sonic, replays } = data;
+  const { records, clips, dobotmimic, sonic, replays, pricing, cost_models: costModels = [] } = data;
   const baseline = records[0];
   const checkpoints = records.slice(1);
   const selected = checkpoints[checkpoints.length - 1];
@@ -52,6 +52,9 @@
       minimumFractionDigits: places,
       maximumFractionDigits: places,
     });
+  const fmtUsd = (amount, places = amount >= 1000 ? 0 : 2) => "$" + fmt(amount, places);
+  const shortGpu = (model) => (/5090/.test(model) ? "5090" : /L40/i.test(model) ? "L40" : model);
+  const barGpuTag = (model) => (/5090/.test(model) ? "RTX 5090" : /L40/i.test(model) ? "L40" : model);
   const trainingHours = (seconds) => fmt(seconds / 3600, 2);
   const pct = (value, places = 1) => fmt(value * 100, places) + "%";
   const signedPct = (pctVal) => {
@@ -95,13 +98,18 @@
   }
 
   // Computed headline values
+  const dobotGpuModel = dobotmimic.gpu_model || "NVIDIA RTX 5090";
+  const sonicGpuModel = sonic.gpu_model || "NVIDIA L40";
+  const dobotRate = dobotmimic.hourly_rate_usd ?? pricing?.rates_usd_per_gpu_h?.[dobotGpuModel] ?? 0.99;
+  const sonicRate = sonic.hourly_rate_usd ?? pricing?.rates_usd_per_gpu_h?.[sonicGpuModel] ?? 0.82;
   const dobotHours = selected.wall / 3600;
   const sonicHours = sonic.timed_seconds / 3600;
   const sonicGpuHours = sonicHours * sonic.gpus;
+  const dobotCostUsd = dobotHours * dobotRate;
+  const sonicCostUsd = sonicGpuHours * sonicRate;
 
-  // 1. Summary row hooks ([data-sonic-stat="joint"] and [data-sonic-stat="gpuh"])
+  // 1. Summary row hooks ([data-sonic-stat="joint"] and [data-sonic-stat="cost"])
   const jointRatio = 100 * (1 - jointRmse(selected) / jointRmse(baseline));
-  const gpuhRatio = 100 * (1 - dobotHours / sonicGpuHours);
 
   const summaryValues = {
     joint: {
@@ -109,10 +117,10 @@
       en: jointRatio === 0 ? "tied" : `${jointRatio > 0 ? "lower" : "higher"} by ${fmt(Math.abs(jointRatio), 1)}%`,
       advantage: jointRatio,
     },
-    gpuh: {
-      zh: gpuhRatio === 0 ? "持平" : `${gpuhRatio > 0 ? "减少" : "增加"} ${fmt(Math.abs(gpuhRatio), 2)}%`,
-      en: gpuhRatio === 0 ? "tied" : `${gpuhRatio > 0 ? "lower" : "higher"} by ${fmt(Math.abs(gpuhRatio), 2)}%`,
-      advantage: gpuhRatio,
+    cost: {
+      zh: `~${fmtUsd(dobotCostUsd)} vs. ~${fmtUsd(sonicCostUsd)}（>1,000×）`,
+      en: `~${fmtUsd(dobotCostUsd)} vs. ~${fmtUsd(sonicCostUsd)} (>1,000×)`,
+      advantage: sonicCostUsd - dobotCostUsd,
     },
   };
 
@@ -511,48 +519,245 @@
     }
   }
 
-  // 4. Card 3 (#sonic-budget): delta figure + resources table + milestones table + convergence chart
-  const timeRelPct = ((dobotHours - sonicHours) / sonicHours) * 100;
-  const gpuhRelPct = ((dobotHours - sonicGpuHours) / sonicGpuHours) * 100;
-  const stepsRelPct = ((selected.transitions - sonic.transitions) / sonic.transitions) * 100;
-  const paramsRelPct = ((dobotmimic.actor_params - sonic.actor_params) / sonic.actor_params) * 100;
+  // 4. Card 3 (#sonic-budget): normalized cost bar chart + cost table + resources + milestones + convergence chart
+  const COST_TONE_COLORS = {
+    dobot_g1: "#0039c8",
+    dobot_lumo: "#2864b4",
+    super_lumo: "#c62828",
+    sonic_g1: "#946127",
+  };
+  const fallbackToneColor = (tone) => (tone === "super" ? "#c62828" : tone === "sonic" ? "#946127" : "#0039c8");
 
-  if (typeof window.renderDeltaFigure === "function") {
-    window.renderDeltaFigure("#sonic-budget-figure", {
-      ariaLabel: "DobotMimic 相对于 SONIC 的训练耗时、GPU·h、仿真控制步与 Actor 参数量相对变化",
-      ariaLabel_en: "Relative change in training time, GPU·h, sim control steps, and actor parameters (DobotMimic vs. SONIC)",
-      metrics: [
-        {
-          key: "budget",
-          label: { zh: "DobotMimic 相对 SONIC", en: "DobotMimic vs. SONIC" },
-          pattern: "solid",
-        },
-      ],
-      groups: [
-        {
-          label: { zh: "训练耗时", en: "Training time" },
-          bars: [{ metric: "budget", value: timeRelPct }],
-        },
-        {
-          label: { zh: "算力开销 (GPU·h)", en: "Compute (GPU·h)" },
-          bars: [{ metric: "budget", value: gpuhRelPct }],
-        },
-        {
-          label: { zh: "仿真控制步", en: "Sim control steps" },
-          bars: [{ metric: "budget", value: stepsRelPct }],
-        },
-        {
-          label: { zh: "Actor 参数量", en: "Actor params" },
-          bars: [{ metric: "budget", value: paramsRelPct }],
-        },
-      ],
+  function renderCostComparisonChart() {
+    const host = byId("sonic-budget-figure");
+    if (!host || !costModels.length) return;
+
+    const lang = I18N.lang();
+    const box = document.createElement("div");
+    box.className = "sonic-chart-box sonic-cost-box";
+
+    const head = document.createElement("div");
+    head.className = "sonic-chart-head";
+
+    const title = document.createElement("h5");
+    title.className = "sonic-chart-title";
+    title.append(
+      I18N.bi(
+        "单模型预估云端训练成本对比（USD，对数坐标）",
+        "Normalized Cloud Training Cost per Model (USD, log scale)"
+      )
+    );
+    head.append(title);
+
+    const legend = document.createElement("div");
+    legend.className = "sonic-chart-legend";
+    const rateNote = document.createElement("span");
+    const rateText =
+      lang === "en"
+        ? `${pricing?.provider || "RunPod"} ${pricing?.tier || "On-Demand"} (${pricing?.date || "2026-12"}): RTX 5090 ${fmtUsd(dobotRate, 2)}/GPU·h · L40 ${fmtUsd(sonicRate, 2)}/GPU·h`
+        : `${pricing?.provider || "RunPod"} 按需单价（${pricing?.date || "2026-12"}）：RTX 5090 ${fmtUsd(dobotRate, 2)}/GPU·h · L40 ${fmtUsd(sonicRate, 2)}/GPU·h`;
+    rateNote.textContent = rateText;
+
+    const swDobot = document.createElement("span");
+    const dotDobot = document.createElement("i");
+    dotDobot.className = "sonic-cost-swatch";
+    dotDobot.style.background = "#0039c8";
+    swDobot.append(dotDobot, I18N.bi("DobotMimic（5090）", "DobotMimic (5090)"));
+
+    const swSuper = document.createElement("span");
+    const dotSuper = document.createElement("i");
+    dotSuper.className = "sonic-cost-swatch";
+    dotSuper.style.background = "#c62828";
+    swSuper.append(dotSuper, I18N.bi("SuperMimic（5090）", "SuperMimic (5090)"));
+
+    const swSonic = document.createElement("span");
+    const dotSonic = document.createElement("i");
+    dotSonic.className = "sonic-cost-swatch";
+    dotSonic.style.background = "#946127";
+    swSonic.append(dotSonic, I18N.bi("SONIC（L40）", "SONIC (L40)"));
+
+    legend.append(swDobot, swSuper, swSonic, rateNote);
+
+    const W = 740;
+    const pad = { l: 204, r: 162, t: 18, b: 42 };
+    const rowH = 44;
+    const pw = W - pad.l - pad.r;
+    const ph = rowH * costModels.length;
+    const H = pad.t + ph + pad.b;
+
+    const minX = 1;
+    const maxX = 100000;
+    const logMin = Math.log10(minX);
+    const logMax = Math.log10(maxX);
+    const sx = (v) => pad.l + ((Math.log10(Math.max(minX, v)) - logMin) / (logMax - logMin)) * pw;
+
+    const svg = svgEl("svg", {
+      viewBox: `0 0 ${W} ${H}`,
+      class: "sonic-cost-svg",
+      role: "img",
+      "aria-label": I18N.pick(
+        "按 RunPod 单价归一化的各模型预估云端训练成本对数条形图（USD）",
+        "Log-scale horizontal bar chart comparing RunPod-normalized cloud training cost per model in USD"
+      ),
     });
+
+    const ticks = [1, 10, 100, 1000, 10000, 100000];
+    for (const t of ticks) {
+      const gx = sx(t);
+      svg.append(
+        svgEl("line", {
+          x1: gx,
+          y1: pad.t,
+          x2: gx,
+          y2: pad.t + ph,
+          stroke: t === minX ? "#cbd7e8" : "#e2eaf4",
+          "stroke-width": t === minX ? 1.4 : 1,
+        })
+      );
+      svg.append(
+        svgEl(
+          "text",
+          { x: gx, y: pad.t + ph + 16, "text-anchor": "middle", class: "sonic-axis-tick" },
+          `$${t.toLocaleString("en-US")}`
+        )
+      );
+    }
+
+    svg.append(
+      svgEl(
+        "text",
+        { x: pad.l + pw / 2, y: pad.t + ph + 35, "text-anchor": "middle", class: "sonic-axis-label" },
+        I18N.pick("预估云端训练成本（USD，对数坐标）", "Est. cloud training cost (USD, log scale)")
+      )
+    );
+
+    costModels.forEach((m, idx) => {
+      const cy = pad.t + idx * rowH + rowH / 2;
+      const wallH = m.wall_seconds / 3600;
+      const rawGpuH = wallH * m.gpus;
+      const costUsd = rawGpuH * m.hourly_rate_usd;
+      const barW = Math.max(4, sx(costUsd) - pad.l);
+      const barH = 22;
+      const barY = cy - barH / 2;
+      const color = COST_TONE_COLORS[m.id] || fallbackToneColor(m.tone);
+      const modelLabel = lang === "en" ? m.model_en : m.model_zh;
+      const scopeLabel = lang === "en" ? m.scope_en : m.scope_zh;
+      const gpuTag = barGpuTag(m.gpu_model);
+
+      svg.append(
+        svgEl("text", { x: pad.l - 12, y: cy - 2, "text-anchor": "end", class: "sonic-cost-label" }, modelLabel)
+      );
+      svg.append(
+        svgEl("text", { x: pad.l - 12, y: cy + 13, "text-anchor": "end", class: "sonic-cost-sub" }, scopeLabel)
+      );
+
+      const barGroup = svgEl("g", { class: "sonic-cost-bar" });
+      barGroup.append(
+        svgEl(
+          "title",
+          {},
+          `${modelLabel} (${scopeLabel}): ${m.gpus}× ${m.gpu_model}, ${fmt(wallH, 2)} h wall, ${fmt(rawGpuH, m.gpus > 1 ? 0 : 3)} GPU·h × ${fmtUsd(m.hourly_rate_usd, 2)}/h = ${fmtUsd(costUsd)}`
+        )
+      );
+      barGroup.append(
+        svgEl("rect", {
+          x: pad.l,
+          y: barY,
+          width: barW,
+          height: barH,
+          rx: 4,
+          fill: color,
+        })
+      );
+      svg.append(barGroup);
+
+      svg.append(
+        svgEl(
+          "text",
+          {
+            x: pad.l + barW + 8,
+            y: cy + 4,
+            "text-anchor": "start",
+            fill: color,
+            class: "sonic-cost-val",
+          },
+          `${fmtUsd(costUsd)} · ${m.gpus}× ${gpuTag}`
+        )
+      );
+    });
+
+    const dobotLumo = costModels.find((m) => m.id === "dobot_lumo");
+    const superLumo = costModels.find((m) => m.id === "super_lumo");
+    const status = document.createElement("p");
+    status.className = "sonic-chart-status";
+    if (dobotLumo && superLumo) {
+      const dCost = (dobotLumo.wall_seconds / 3600) * dobotLumo.gpus * dobotLumo.hourly_rate_usd;
+      const sCost = (superLumo.wall_seconds / 3600) * superLumo.gpus * superLumo.hourly_rate_usd;
+      const pctSavings = Math.abs(((dCost - sCost) / sCost) * 100);
+      status.append(
+        I18N.bi(
+          `同款 RTX 5090 硬件上，DobotMimic（Lumo 30k，${fmtUsd(dCost)}）较 SuperMimic（${fmtUsd(sCost)}）成本低 ${fmt(pctSavings, 1)}%；G1 20k 仅约 ${fmtUsd(dobotCostUsd)}（对比 128× L40 SONIC 约 ${fmtUsd(sonicCostUsd)}）。`,
+          `On identical RTX 5090 hardware, DobotMimic (Lumo 30k, ${fmtUsd(dCost)}) cuts cost by ${fmt(pctSavings, 1)}% vs. SuperMimic (${fmtUsd(sCost)}); G1 20k costs ~${fmtUsd(dobotCostUsd)} vs. ~${fmtUsd(sonicCostUsd)} for 128× L40 SONIC.`
+        )
+      );
+    }
+
+    box.append(head, legend, svg, status);
+    host.replaceChildren(box);
+  }
+
+  renderCostComparisonChart();
+
+  const costTableBody = byId("sonic-cost-table")?.tBodies[0];
+  if (costTableBody && costModels.length) {
+    const toneClassMap = { dobot: "dobot-col", super: "super-col", sonic: "sonic-col" };
+    const frag = document.createDocumentFragment();
+    for (const item of costModels) {
+      const wallHours = item.wall_seconds / 3600;
+      const rawGpuHours = wallHours * item.gpus;
+      const costUsd = rawGpuHours * item.hourly_rate_usd;
+      const toneCls = toneClassMap[item.tone] || "";
+      const gpuTag = shortGpu(item.gpu_model);
+
+      const modelCell = document.createElement("th");
+      modelCell.scope = "row";
+      const titleWrap = document.createElement("span");
+      if (toneCls) titleWrap.className = toneCls;
+      titleWrap.append(I18N.bi(item.model_zh, item.model_en));
+      const scopeEl = document.createElement("small");
+      scopeEl.append(I18N.bi(item.scope_zh, item.scope_en));
+      modelCell.append(titleWrap, scopeEl);
+
+      const row = document.createElement("tr");
+      if (item.tone === "dobot") row.classList.add("ours");
+      row.append(
+        modelCell,
+        makeCell(`${item.gpus} × ${item.gpu_model}`),
+        makeCell(fmt(wallHours, 2), { className: "n", sortValue: wallHours }),
+        makeCell(`${fmt(rawGpuHours, item.gpus > 1 ? 0 : 3)} (${gpuTag})`, {
+          className: "n",
+          sortValue: rawGpuHours,
+        }),
+        makeCell(fmtUsd(item.hourly_rate_usd, 2), { className: "n", sortValue: item.hourly_rate_usd }),
+        makeCell(fmtUsd(costUsd), { className: `n ${toneCls}`.trim(), sortValue: costUsd })
+      );
+      frag.append(row);
+    }
+    costTableBody.replaceChildren(frag);
   }
 
   const resourcesBody = byId("sonic-resources")?.tBodies[0];
   if (resourcesBody) {
     const { gpu, actor_params } = dobotmimic;
     const costRows = [
+      {
+        zh: "训练 GPU 型号",
+        en: "Training GPU",
+        dobot: I18N.bi(`1 × ${dobotGpuModel}`, `1 × ${dobotGpuModel}`),
+        sonic: I18N.bi(`${fmt(sonic.gpus, 0)} × ${sonicGpuModel}`, `${fmt(sonic.gpus, 0)} × ${sonicGpuModel}`),
+        dobotSort: 1,
+        sonicSort: sonic.gpus,
+      },
       {
         zh: "训练耗时（h）",
         en: "Training time (h)",
@@ -562,12 +767,28 @@
         sonicSort: sonic.timed_seconds / 3600,
       },
       {
-        zh: "总算力开销（GPU·h）",
-        en: "Total compute (GPU·h)",
-        dobot: I18N.bi(trainingHours(selected.wall), trainingHours(selected.wall)),
-        sonic: I18N.bi(fmt(sonicGpuHours, 0), fmt(sonicGpuHours, 0)),
-        dobotSort: selected.wall / 3600,
+        zh: "原始算力（GPU·h）",
+        en: "Raw GPU·h",
+        dobot: I18N.bi(`${fmt(dobotHours, 2)} (${shortGpu(dobotGpuModel)})`, `${fmt(dobotHours, 2)} (${shortGpu(dobotGpuModel)})`),
+        sonic: I18N.bi(`${fmt(sonicGpuHours, 0)} (${shortGpu(sonicGpuModel)})`, `${fmt(sonicGpuHours, 0)} (${shortGpu(sonicGpuModel)})`),
+        dobotSort: dobotHours,
         sonicSort: sonicGpuHours,
+      },
+      {
+        zh: "参考云租单价（RunPod）",
+        en: "Ref. Rate ($/h, RunPod)",
+        dobot: I18N.bi(`${fmtUsd(dobotRate, 2)}/h`, `${fmtUsd(dobotRate, 2)}/h`),
+        sonic: I18N.bi(`${fmtUsd(sonicRate, 2)}/h`, `${fmtUsd(sonicRate, 2)}/h`),
+        dobotSort: dobotRate,
+        sonicSort: sonicRate,
+      },
+      {
+        zh: "预估训练成本（USD）",
+        en: "Est. Cloud Cost (USD)",
+        dobot: I18N.bi(fmtUsd(dobotCostUsd), fmtUsd(dobotCostUsd)),
+        sonic: I18N.bi(fmtUsd(sonicCostUsd), fmtUsd(sonicCostUsd)),
+        dobotSort: dobotCostUsd,
+        sonicSort: sonicCostUsd,
       },
       {
         zh: "使用 GPU 数",
@@ -634,6 +855,8 @@
         : document.createTextNode(`DobotMimic · ${record.updates / 1000}k`);
       const hours = isSonic ? sonicHours : record.wall / 3600;
       const gpuHours = isSonic ? sonicGpuHours : record.wall / 3600;
+      const costUsd = gpuHours * (isSonic ? sonicRate : dobotRate);
+      const gpuTag = shortGpu(isSonic ? sonicGpuModel : dobotGpuModel);
       const transitions = isSonic ? sonic.transitions : record.transitions;
       const rmse = jointRmse(record);
 
@@ -645,7 +868,14 @@
           isHeader: true,
         }),
         makeCell(fmt(hours, 2), { className: "n", sortValue: hours }),
-        makeCell(isSonic ? fmt(gpuHours, 0) : fmt(gpuHours, 3), { className: "n", sortValue: gpuHours }),
+        makeCell(`${isSonic ? fmt(gpuHours, 0) : fmt(gpuHours, 3)} (${gpuTag})`, {
+          className: "n",
+          sortValue: gpuHours,
+        }),
+        makeCell(fmtUsd(costUsd), {
+          className: `n ${isSonic ? "sonic-col" : "dobot-col"}`,
+          sortValue: costUsd,
+        }),
         makeCell(fmt(transitions, 0), { className: "n", sortValue: transitions }),
         makeCell(fmt(rmse, 4), { className: "n", sortValue: rmse })
       );
@@ -672,12 +902,12 @@
 
     const title = document.createElement("h5");
     title.className = "sonic-chart-title";
-    title.append(I18N.bi("Joint RMSE 随训练预算变化", "Joint RMSE vs. Training Budget"));
+    title.append(I18N.bi("Joint RMSE 随归一化训练成本变化", "Joint RMSE vs. Est. Cloud Cost"));
 
     const segmented = document.createElement("div");
     segmented.className = "sonic-chart-segmented";
     segmented.setAttribute("role", "group");
-    segmented.setAttribute("aria-label", I18N.pick("训练预算图范围", "Training budget chart scale"));
+    segmented.setAttribute("aria-label", I18N.pick("归一化训练成本图范围", "Normalized cost chart scale"));
 
     const btnFocus = document.createElement("button");
     btnFocus.type = "button";
@@ -710,7 +940,7 @@
     const leg1 = document.createElement("span");
     const dot = document.createElement("i");
     dot.className = "sonic-legend-dot";
-    leg1.append(dot, I18N.bi("DobotMimic 检查点", "DobotMimic checkpoints"));
+    leg1.append(dot, I18N.bi("DobotMimic 检查点（1× RTX 5090）", "DobotMimic checkpoints (1× RTX 5090)"));
 
     const leg2 = document.createElement("span");
     const dash = document.createElement("i");
@@ -718,8 +948,8 @@
     leg2.append(
       dash,
       I18N.bi(
-        `SONIC 发布权重（${fmt(jointRmse(baseline), 4)} rad）`,
-        `SONIC release (${fmt(jointRmse(baseline), 4)} rad)`
+        `SONIC 发布权重（128× L40，${fmt(jointRmse(baseline), 4)} rad）`,
+        `SONIC release (128× L40, ${fmt(jointRmse(baseline), 4)} rad)`
       )
     );
     legend.append(leg1, leg2);
@@ -730,14 +960,15 @@
     const pw = W - pad.l - pad.r;
     const ph = H - pad.t - pad.b;
 
-    const xVals = checkpoints.map((r) => r.wall / 3600);
+    const ckptCost = (r) => (r.wall / 3600) * dobotRate;
+    const xVals = checkpoints.map(ckptCost);
     const yVals = checkpoints.map(jointRmse);
     const refY = jointRmse(baseline);
     const minY = 0.08;
     const maxY = Math.max(refY, ...yVals) * 1.14;
 
     const xMin = showFull ? xVals[0] * 0.48 : 0;
-    const xMax = showFull ? sonicGpuHours * 1.8 : xVals[xVals.length - 1] * 1.14;
+    const xMax = showFull ? sonicCostUsd * 1.8 : xVals[xVals.length - 1] * 1.14;
     const sx = showFull
       ? (v) => pad.l + ((Math.log10(v) - Math.log10(xMin)) / (Math.log10(xMax) - Math.log10(xMin))) * pw
       : (v) => pad.l + ((v - xMin) / (xMax - xMin)) * pw;
@@ -748,8 +979,8 @@
       class: "sonic-svg",
       role: "img",
       "aria-label": showFull
-        ? I18N.pick("全预算尺度对数坐标收敛图", "Full-budget log-scale convergence plot")
-        : I18N.pick("DobotMimic 检查点收敛图", "DobotMimic checkpoint convergence plot"),
+        ? I18N.pick("全预算尺度对数坐标归一化成本收敛图", "Full-budget log-scale normalized cost convergence plot")
+        : I18N.pick("DobotMimic 检查点归一化成本收敛图", "DobotMimic checkpoint normalized cost convergence plot"),
     });
 
     for (let y = 0.1; y <= maxY + 1e-9; y += 0.05) {
@@ -767,7 +998,7 @@
         svgEl(
           "text",
           { x: px, y: pad.t + ph + 17, "text-anchor": "middle", class: "sonic-axis-tick" },
-          showFull ? (t < 1 ? String(t) : t.toLocaleString("en-US")) : t.toFixed(1)
+          showFull ? (t < 1 ? `$${t}` : `$${t.toLocaleString("en-US")}`) : `$${t.toFixed(1)}`
         )
       );
     }
@@ -795,7 +1026,7 @@
     );
 
     if (showFull) {
-      const sxBudget = sx(sonicGpuHours);
+      const sxBudget = sx(sonicCostUsd);
       svg.append(
         svgEl("line", {
           x1: sxBudget,
@@ -811,12 +1042,12 @@
         svgEl(
           "text",
           { x: sxBudget - 6, y: refPy + 18, "text-anchor": "end", class: "sonic-ref-label" },
-          `${fmt(sonicGpuHours, 0)} GPU·h`
+          `~${fmtUsd(sonicCostUsd)}`
         )
       );
     }
 
-    const pts = checkpoints.map((r) => `${sx(r.wall / 3600)},${sy(jointRmse(r))}`).join(" ");
+    const pts = checkpoints.map((r) => `${sx(ckptCost(r))},${sy(jointRmse(r))}`).join(" ");
     svg.append(
       svgEl("polyline", {
         points: pts,
@@ -834,11 +1065,17 @@
     tip.className = "sonic-tooltip";
     tip.hidden = true;
 
-    const showTip = (label, gpuh, rmse, trans, clientX, clientY) => {
-      const stepsLabel = I18N.lang() === "en" ? `${fmt(trans / 1e6, 1)}M` : `${fmt(trans / 1e8, 2)} 亿`;
+    const showTip = (label, costStr, rawComputeStr, rmse, trans, clientX, clientY) => {
+      const stepsLabel =
+        I18N.lang() === "en"
+          ? trans >= 1e9
+            ? `${fmt(trans / 1e9, 2)}B`
+            : `${fmt(trans / 1e6, 1)}M`
+          : `${fmt(trans / 1e8, 2)} 亿`;
       tip.innerHTML = `
         <strong>${label}</strong>
-        <span>${I18N.pick("算力开销", "Compute")}: ${gpuh} GPU·h</span>
+        <span>${I18N.pick("预估云租成本", "Est. Cloud Cost")}: ${costStr}</span>
+        <span>${I18N.pick("原始算力", "Raw Compute")}: ${rawComputeStr}</span>
         <span>Joint RMSE: ${fmt(rmse, 4)} rad</span>
         <span>${I18N.pick("仿真控制步", "Sim steps")}: ${stepsLabel}</span>
       `;
@@ -851,7 +1088,11 @@
 
     const labelPos = { 1000: [-2, -12], 3000: [0, 17], 5000: [0, -12], 10000: [10, -10], 15000: [12, -10], 20000: [0, 18] };
     for (const r of checkpoints) {
-      const cx = sx(r.wall / 3600);
+      const gpuh = r.wall / 3600;
+      const cost = gpuh * dobotRate;
+      const costStr = fmtUsd(cost);
+      const rawStr = `${fmt(gpuh, 3)} GPU·h (RTX 5090)`;
+      const cx = sx(cost);
       const cy = sy(jointRmse(r));
       const isLast = r === selected;
       const dotEl = svgEl("circle", {
@@ -863,15 +1104,23 @@
         "stroke-width": 1.5,
         class: "sonic-pt",
         tabindex: "0",
-        "aria-label": `DobotMimic ${r.updates / 1000}k, ${fmt(r.wall / 3600, 3)} GPU·h, Joint RMSE ${fmt(jointRmse(r), 4)} rad`,
+        "aria-label": `DobotMimic ${r.updates / 1000}k, ${costStr}, ${rawStr}, Joint RMSE ${fmt(jointRmse(r), 4)} rad`,
       });
       dotEl.addEventListener("mouseenter", (e) =>
-        showTip(`DobotMimic · ${r.updates / 1000}k`, fmt(r.wall / 3600, 3), jointRmse(r), r.transitions, e.clientX, e.clientY)
+        showTip(`DobotMimic · ${r.updates / 1000}k`, costStr, rawStr, jointRmse(r), r.transitions, e.clientX, e.clientY)
       );
       dotEl.addEventListener("mouseleave", hideTip);
       dotEl.addEventListener("focus", () => {
         const rect = dotEl.getBoundingClientRect();
-        showTip(`DobotMimic · ${r.updates / 1000}k`, fmt(r.wall / 3600, 3), jointRmse(r), r.transitions, rect.left + rect.width / 2, rect.top);
+        showTip(
+          `DobotMimic · ${r.updates / 1000}k`,
+          costStr,
+          rawStr,
+          jointRmse(r),
+          r.transitions,
+          rect.left + rect.width / 2,
+          rect.top
+        );
       });
       dotEl.addEventListener("blur", hideTip);
       svg.append(dotEl);
@@ -889,9 +1138,11 @@
     }
 
     if (showFull) {
-      const bx = sx(sonicGpuHours);
+      const bx = sx(sonicCostUsd);
       const by = refPy;
       const sonicLabel = I18N.pick("SONIC 发布权重", "SONIC Release");
+      const sonicCostStr = `~${fmtUsd(sonicCostUsd)}`;
+      const sonicRawStr = `${fmt(sonicGpuHours, 0)} GPU·h (${sonicGpuModel})`;
       const diamond = svgEl("polygon", {
         points: `${bx},${by - 7.5} ${bx + 7.5},${by} ${bx},${by + 7.5} ${bx - 7.5},${by}`,
         fill: "#946127",
@@ -899,15 +1150,15 @@
         "stroke-width": 1.5,
         class: "sonic-pt",
         tabindex: "0",
-        "aria-label": `${sonicLabel}, ${fmt(sonicGpuHours, 0)} GPU·h, Joint RMSE ${fmt(refY, 4)} rad`,
+        "aria-label": `${sonicLabel}, ${sonicCostStr}, ${sonicRawStr}, Joint RMSE ${fmt(refY, 4)} rad`,
       });
       diamond.addEventListener("mouseenter", (e) =>
-        showTip(sonicLabel, fmt(sonicGpuHours, 0), refY, sonic.transitions, e.clientX, e.clientY)
+        showTip(sonicLabel, sonicCostStr, sonicRawStr, refY, sonic.transitions, e.clientX, e.clientY)
       );
       diamond.addEventListener("mouseleave", hideTip);
       diamond.addEventListener("focus", () => {
         const rect = diamond.getBoundingClientRect();
-        showTip(sonicLabel, fmt(sonicGpuHours, 0), refY, sonic.transitions, rect.left + rect.width / 2, rect.top);
+        showTip(sonicLabel, sonicCostStr, sonicRawStr, refY, sonic.transitions, rect.left + rect.width / 2, rect.top);
       });
       diamond.addEventListener("blur", hideTip);
       svg.append(diamond);
@@ -918,8 +1169,8 @@
         "text",
         { x: pad.l + pw / 2, y: pad.t + ph + 39, "text-anchor": "middle", class: "sonic-axis-label" },
         showFull
-          ? I18N.pick("已用 GPU·h（对数坐标）", "Compute spent (GPU·h, log scale)")
-          : I18N.pick("已用 GPU·h（线性）", "Compute spent (GPU·h, linear)")
+          ? I18N.pick("预估云端训练成本（USD，对数坐标）", "Est. cloud cost (USD, log scale)")
+          : I18N.pick("预估云端训练成本（USD，线性 · RTX 5090）", "Est. cloud cost (USD, linear · RTX 5090)")
       )
     );
     svg.append(
@@ -938,13 +1189,15 @@
 
     const status = document.createElement("p");
     status.className = "sonic-chart-status";
+    const firstGpuH = firstLower ? firstLower.wall / 3600 : 0;
+    const firstCost = firstGpuH * dobotRate;
     const zhNote =
       (firstLower
-        ? `${fmt(firstLower.wall / 3600, 3)} GPU·h（${firstLower.updates / 1000}k）检查点已低于 SONIC 发布权重误差；`
+        ? `按 RunPod 单价归一化，约 ${fmtUsd(firstCost)}（${firstLower.updates / 1000}k，${fmt(firstGpuH, 3)} RTX 5090 GPU·h）检查点误差已低于 SONIC 发布权重（约 ${fmtUsd(sonicCostUsd)}）；`
         : "") + `所测检查点中 ${bestCkpt.updates / 1000}k 的整段 Joint RMSE 最低（${fmt(jointRmse(bestCkpt), 4)} rad）。`;
     const enNote =
       (firstLower
-        ? `By ${fmt(firstLower.wall / 3600, 3)} GPU·h (${firstLower.updates / 1000}k), DobotMimic already beats SONIC release; `
+        ? `By ~${fmtUsd(firstCost)} (${firstLower.updates / 1000}k, ${fmt(firstGpuH, 3)} RTX 5090 GPU·h), DobotMimic already beats SONIC release (~${fmtUsd(sonicCostUsd)}, RunPod-normalized); `
         : "") + `${bestCkpt.updates / 1000}k achieves the lowest full-clip Joint RMSE (${fmt(jointRmse(bestCkpt), 4)} rad).`;
     status.append(I18N.bi(zhNote, enNote));
 
@@ -957,6 +1210,7 @@
   renderNodeChart();
 
   document.addEventListener("langchange", () => {
+    renderCostComparisonChart();
     renderClipChart();
     renderNodeChart();
   });
