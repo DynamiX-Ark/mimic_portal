@@ -10,7 +10,7 @@
 - **Large-scale curated dataset:** 92.12 h (11,193 clips) stratified training subset and 110 held-out test clips drawn from 154,277 raw clips across 5 motion sources.
 - **Systematic module ablations:** 10 ablation categories covering execution, training budget, observations, world model, normalization, optimizers, rewards, action interfaces, reset sampling, and randomization/latency.
 - **High tracking precision (`DobotMimic`):** Cuts link position RMSE by **45.5%** vs. SuperMimic and **60.5%** vs. PartyMimic on the common-pass test set.
-- **Cross-paradigm comparison vs. SONIC (`Unitree G1` & `Dobot Lumo`):** Evaluates `DobotMimic` (SuperMimic-style differentiable world model + BPTT) against NVIDIA's `sonic_release` on 40 held-out LAFAN1 G1 clips, cutting mean Joint RMSE by **61.0%** (`0.1387` vs. `0.3554 rad`, lower error on **36/40** clips) with **1.90 h / 1 GPU** vs. **145.02 h / 128 GPUs**.
+- **Cross-paradigm comparison vs. SONIC (`Unitree G1` & `Dobot Lumo`):** Evaluates `DobotMimic` (SuperMimic-style differentiable world model + BPTT) against NVIDIA's `sonic_release` on 40 held-out LAFAN1 G1 clips, cutting mean Joint RMSE by **61.0%** (`0.1387` vs. `0.3554 rad`, lower error on **36/40** clips) with **1× RTX 5090 (1.90 h, ~$1.88 est. cloud cost)** vs. **128× NVIDIA L40 (145.02 h, ~$15,221 est. cloud cost)** normalized via RunPod on-demand rates (`>1,000×` raw efficiency class per SuperMimic; `~2,488×` fewer simulation control steps).
 - **High-dynamic & push recovery (`Stable DobotMimic`):** Somersault specialist fine-tuning and disturbance-recovery evaluation against 100–1,000 N torso pushes.
 - **Upstream tracking:** Synced with PartyMimic `0897936`; see [`UPSTREAM.md`](UPSTREAM.md) for how upstream changes are tracked and ported.
 
@@ -76,13 +76,25 @@ Selected findings from our 10 ablation categories ([all 126 ablations](https://d
 
 Cross-paradigm comparison between our SuperMimic-style model-based controller (**DobotMimic**, 20k checkpoint trained from scratch on 288.42 h of BONES-SEED G1 data) and NVIDIA's large-scale model-free PPO tracker (**SONIC**, `sonic_release`) under identical flat-ground simulation (5 ms physics, 50 Hz control, reset to reference frame 0, perturbations/delay/DR disabled) across **40 held-out LAFAN1 G1 clips** ([interactive charts, category breakdown & paired replays](https://dynamix-ark.github.io/mimic_portal/#sonic-comparison)):
 
-| Method | Joint RMSE (40 LAFAN1) | Lower-Error Clips | Wall Time / GPUs | Compute Budget (`GPU·h`) | Sim Control Steps | G1 Actor Params |
-|---|---:|---:|---:|---:|---:|---:|
-| SONIC (`sonic_release`) | 0.3554 rad | 4 / 40 | 145.02 h / 128 GPUs | 18,563 GPU·h | 5,228.20 × 10⁸ | 14.42 M |
-| **DobotMimic (20k)** | **0.1387 rad (-61.0%)** | **36 / 40** | **1.90 h / 1 GPU** | **1.898 GPU·h** | **2.10 × 10⁸** | **9.21 M** |
+| Method | Joint RMSE (40 LAFAN1) | Lower-Error Clips | Hardware & Wall Time | Raw Compute Budget | Est. Cloud Cost (RunPod) | Sim Control Steps | G1 Actor Params |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SONIC (`sonic_release`) | 0.3554 rad | 4 / 40 | 128 × NVIDIA L40 · 145.02 h | 18,563 L40 GPU·h | ~$15,221 | 522.82B | 14.42 M |
+| **DobotMimic (20k)** | **0.1387 rad (-61.0%)** | **36 / 40** | **1 × RTX 5090 · 1.90 h** | **1.898 RTX 5090 GPU·h** | **~$1.88** | **210.2M** | **9.21 M** |
 
-- **Category & checkpoint convergence:** `DobotMimic` lowers mean Joint RMSE in all 6 motion groups (including `-84.4%` on running/sprinting and `-59.8%` on fall-and-get-up), and already outperforms `sonic_release` by the `1k` checkpoint (`0.2498 rad` at `0.154 GPU·h`).
-- **Dobot Lumo paired replays:** Four synchronized Lumo rollouts (`spin-jump`, `clap`, `pick`, `dance`) demonstrate consistent Root and Joint RMSE reductions (`0.081 → 0.043`, `0.130 → 0.026`, `0.079 → 0.020`, `0.129 → 0.048 rad`). Note that training corpora, hardware, and timing definitions differ across the two frameworks; results are provided as a controlled-sim reference.
+### Normalized Cloud Training Cost Comparison (SuperMimic, DobotMimic, SONIC)
+
+Because `DobotMimic` and our `SuperMimic` baseline ran on `1 × NVIDIA RTX 5090` whereas `sonic_release` ran on `128 × NVIDIA L40`, raw `GPU·h` across different GPU architectures is not directly comparable. Below we normalize per-model cloud training cost using **RunPod public on-demand hourly rates** (`2026-12`, [runpod.io/pricing](https://www.runpod.io/pricing): `NVIDIA L40: $0.82/GPU·h`, `NVIDIA RTX 5090: $0.99/GPU·h`):
+
+| Model & Benchmark Scope | Hardware | Wall Time | Raw GPU·h | Reference Rate (RunPod On-Demand) | Est. Training Cost / Model (USD) |
+|---|---|---:|---:|---:|---:|
+| **DobotMimic** (Unitree G1, 20k) | 1 × NVIDIA RTX 5090 | 1.90 h | 1.898 (`5090`) | $0.99 / h | **$1.88** |
+| **DobotMimic** (Dobot Lumo, 30k) | 1 × NVIDIA RTX 5090 | 3.20 h | 3.196 (`5090`) | $0.99 / h | **$3.16** *(−9.7% vs. SuperMimic on identical 5090)* |
+| **SuperMimic** (Dobot Lumo, 30k) | 1 × NVIDIA RTX 5090 | 3.54 h | 3.538 (`5090`) | $0.99 / h | **$3.50** |
+| **SONIC** (`sonic_release`, Unitree G1) | 128 × NVIDIA L40 | 145.02 h | 18,563 (`L40`) | $0.82 / h | **$15,221** |
+
+- **Hardware & efficiency framing:** Raw `GPU·h` across `NVIDIA L40` and `RTX 5090` is not directly comparable (raw cross-GPU percentage/ratio reductions are omitted). Following the original [SuperMimic](https://arxiv.org/abs/2610.28480) paper (`arXiv:2610.28480`), differentiable world-model + BPTT delivers **`>1,000×`** (`~1,000×`) raw architectural efficiency over cluster-scale model-free PPO, alongside **`~2,488×`** fewer hardware-independent simulation control steps on G1 (`210.2M` vs. `522.82B`).
+- **Category & checkpoint convergence:** `DobotMimic` lowers mean Joint RMSE in all 6 motion groups (including `-84.4%` on running/sprinting and `-59.8%` on fall-and-get-up), and already outperforms `sonic_release` by the `1k` checkpoint (`0.2498 rad` at `0.154 RTX 5090 GPU·h`, `~$0.15` est. cloud cost).
+- **Dobot Lumo paired replays & scope note:** Four synchronized Lumo rollouts (`spin-jump`, `clap`, `pick`, `dance`) demonstrate consistent Root and Joint RMSE reductions (`0.081 → 0.043`, `0.130 → 0.026`, `0.079 → 0.020`, `0.129 → 0.048 rad`). Note that USD amounts are RunPod-normalized estimates rather than billed spend, and training corpora/schedules differ across G1 20k (`288.42 h` BONES-SEED), Lumo 30k (`92.12 h` subset), and SONIC; results are provided as a controlled-sim reference.
 
 ## Quick Start (Codebase)
 
