@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" data-en="MimicPortal project page — Systematic ablation study of SuperMimic whole-body motion tracking on Dobot Lumo (137 models, 126 ablations) and cross-paradigm comparison against SONIC." content="MimicPortal 项目主页 — Dobot Lumo 的 SuperMimic 全身动作跟踪研究报告（137 个模型、126 项消融）及 SuperMimic（DobotMimic）与 SONIC 跨路线对照评测。">
+  <meta name="description" data-en="MimicPortal project page — Systematic ablation study of SuperMimic whole-body motion tracking on Dobot Lumo (137 models, 131 ablations) and cross-paradigm comparison against SONIC." content="MimicPortal 项目主页 — Dobot Lumo 的 SuperMimic 全身动作跟踪研究报告（137 个模型、131 项消融）及 SuperMimic（DobotMimic）与 SONIC 跨路线对照评测。">
   <title data-en="MimicPortal | Dobot Lumo Whole-Body Motion Tracking Study">MimicPortal｜Dobot Lumo 全身动作跟踪研究报告</title>
   <script src="assets/i18n.js"></script>
   <link rel="stylesheet" href="assets/partymimic.css?v=table-legend-v3">
@@ -46,7 +46,7 @@
 <header id="top">
   <p class="eyebrow"><span lang="zh-CN">MimicPortal · 研究报告与基准评测</span><span lang="en">MimicPortal · Study Report &amp; Benchmark</span></p>
   <h1><span>Dobot Lumo</span> <span lang="zh-CN">全身动作跟踪</span><span lang="en">Whole-Body Motion Tracking</span></h1>
-  <p class="tagline"><span lang="zh-CN">基于 120 组配对消融系统研究 SuperMimic 可微世界模型与 BPTT 架构的训练效率、精度与覆盖，并补充与 SONIC 路线的跨范式对照评测。</span><span lang="en">A systematic study across 120 paired ablations on the training efficiency, accuracy, and coverage of SuperMimic's differentiable world model and BPTT architecture, supplemented with a cross-paradigm benchmark against SONIC.</span></p>
+  <p class="tagline"><span lang="zh-CN">基于 131 组配对消融系统研究 SuperMimic 可微世界模型与 BPTT 架构的训练效率、精度与覆盖，并补充与 SONIC 路线的跨范式对照评测。</span><span lang="en">A systematic study across 131 paired ablations on the training efficiency, accuracy, and coverage of SuperMimic's differentiable world model and BPTT architecture, supplemented with a cross-paradigm benchmark against SONIC.</span></p>
   <div class="links">
     <a href="https://github.com/DynamiX-Ark/mimic_portal" target="_blank" rel="noopener noreferrer">GitHub · MimicPortal</a>
     <a class="secondary-link" href="#results"><span lang="zh-CN">评测结果</span><span lang="en">Results</span></a>
@@ -60,11 +60,11 @@
 <main>
 <section id="highlights">
   <h2 id="highlights-title"><span lang="zh-CN">核心结论</span><span lang="en">Highlights</span></h2>
-  <p class="tldr-callout"><strong>TL;DR:</strong> <span lang="zh-CN">通过在 Dobot Lumo 上开展 137 个模型、126 项配对消融，我们定位出批量 FK、LayerNorm、参考根姿态与奖励权重等关键杠杆，构建了 <strong>DobotMimic</strong>——相比 SuperMimic 将 Link 与 Root 位置误差分别降低 45.5% 与 49.5%，同时在 Unitree G1 的 40 条 LAFAN1 轨迹上以单卡 RTX 5090 训练 1.90 h（按 RunPod 单价归一化预估成本约 $1.88，对比 128× L40 SONIC 的约 $15,221；沿用 SuperMimic 原论文 &gt;1,000× 级原始效率口径）将 Joint RMSE 降低 61.0%。</span><span lang="en">Through 137 models and 126 paired ablations on Dobot Lumo, we identify key levers across batched FK, LayerNorm, reference root orientation, and reward weighting to build <strong>DobotMimic</strong>—reducing link and root position errors by 45.5% and 49.5% over SuperMimic, while cutting G1 Joint RMSE by 61.0% across 40 LAFAN1 clips using 1× RTX 5090 for 1.90 h (~$1.88 est. cloud cost vs. ~$15,221 for 128× L40 SONIC, normalized by RunPod rates; &gt;1,000× raw efficiency class per SuperMimic).</span></p>
+  <p class="tldr-callout"><strong>TL;DR:</strong> <span lang="zh-CN">通过在 Dobot Lumo 上开展 137 个模型、131 项配对消融，我们定位出批量 FK、LayerNorm、参考根姿态与奖励权重等关键杠杆，构建了 <strong>DobotMimic</strong>——相比 SuperMimic 将 Link 与 Root 位置误差分别降低 45.5% 与 49.5%，同时在 Unitree G1 的 40 条 LAFAN1 轨迹上以单卡 RTX 5090 训练 1.90 h（按 RunPod 单价归一化预估成本约 $1.88，对比 128× L40 SONIC 的约 $15,221；沿用 SuperMimic 原论文 &gt;1,000× 级原始效率口径）将 Joint RMSE 降低 61.0%。</span><span lang="en">Through 137 models and 131 paired ablations on Dobot Lumo, we identify key levers across batched FK, LayerNorm, reference root orientation, and reward weighting to build <strong>DobotMimic</strong>—reducing link and root position errors by 45.5% and 49.5% over SuperMimic, while cutting G1 Joint RMSE by 61.0% across 40 LAFAN1 clips using 1× RTX 5090 for 1.90 h (~$1.88 est. cloud cost vs. ~$15,221 for 128× L40 SONIC, normalized by RunPod rates; &gt;1,000× raw efficiency class per SuperMimic).</span></p>
   <div class="hero-highlights" id="highlights-cards" aria-label="核心研究结论" data-aria-label-en="Key research highlights">
     <article class="hero-highlight">
       <span class="hero-highlight-kicker"><span lang="zh-CN">系统消融规模</span><span lang="en">Ablation Scale</span></span>
-      <strong class="hero-highlight-value"><span lang="zh-CN">137 模型 · 126 消融</span><span lang="en">137 Models · 126 Ablations</span></strong>
+      <strong class="hero-highlight-value"><span lang="zh-CN">137 模型 · 131 消融</span><span lang="en">137 Models · 131 Ablations</span></strong>
       <span class="hero-highlight-detail"><span lang="zh-CN">92.12 小时分层动作库 · 110 条平地测试集统一复评</span><span lang="en">92.12 h stratified motion library · 110 flat-ground test clips</span></span>
     </article>
     <article class="hero-highlight">
